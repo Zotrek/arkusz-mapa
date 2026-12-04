@@ -1577,6 +1577,52 @@ describe('tableExpandRequests', () => {
       },
     ]);
   });
+
+  it('test_tableExpandRequests_when_header_is_wider_should_add_column_to_table', () => {
+    const headers = ['Adres sklepu', 'Podwykonawca', 'Do kiedy obowiązuje cena'];
+    const requests = tableExpandRequests(
+      [
+        {
+          sheetId: 2,
+          title: 'Baza cen harmonogram',
+          tables: [
+            {
+              tableId: 't-baza',
+              range: { startRowIndex: 0, endRowIndex: 5, startColumnIndex: 0, endColumnIndex: 2 },
+              columnProperties: [
+                { columnIndex: 0, columnName: 'Adres sklepu', columnType: 'TEXT' },
+                { columnIndex: 1, columnName: 'Podwykonawca', columnType: 'TEXT' },
+              ],
+            },
+          ],
+        },
+      ],
+      new Map([['Baza cen harmonogram', 5]]),
+      new Map([['Baza cen harmonogram', headers]]),
+    );
+    expect(requests).toEqual([
+      {
+        updateTable: {
+          table: {
+            tableId: 't-baza',
+            range: {
+              sheetId: 2,
+              startRowIndex: 0,
+              endRowIndex: 5,
+              startColumnIndex: 0,
+              endColumnIndex: 3,
+            },
+            columnProperties: [
+              { columnIndex: 0, columnName: 'Adres sklepu', columnType: 'TEXT' },
+              { columnIndex: 1, columnName: 'Podwykonawca', columnType: 'TEXT' },
+              { columnIndex: 2, columnName: 'Do kiedy obowiązuje cena' },
+            ],
+          },
+          fields: 'range,columnProperties',
+        },
+      },
+    ]);
+  });
 });
 
 describe('syncZestawienieHarmonogram', () => {

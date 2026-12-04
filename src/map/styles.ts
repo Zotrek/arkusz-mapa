@@ -349,6 +349,11 @@ export function docCss(): string {
     #doc-btn-ok:hover { background: var(--map-accent-deep); color: #fff; }
     #doc-btn-ok:disabled { opacity: 0.45; cursor: not-allowed; background: #94a3b8; border-color: #94a3b8; box-shadow: none; color: #fff; }
     #doc-btn-ok:disabled:hover { background: #94a3b8; border-color: #94a3b8; color: #fff; }
+    #doc-btn-save-excel { background: #198754; border-color: #146c43; color: #fff; }
+    #doc-btn-save-excel:hover { background: #146c43; color: #fff; }
+    #doc-btn-save-excel:disabled { opacity: 0.45; cursor: not-allowed; background: #94a3b8; border-color: #94a3b8; box-shadow: none; color: #fff; }
+    #doc-btn-save-excel:disabled:hover { background: #94a3b8; border-color: #94a3b8; color: #fff; }
+    #doc-btn-save-excel[hidden] { display: none !important; }
     #bulk-rates-btn-ok { background: #6f42c1; border-color: #5a32a3; color: #fff; box-shadow: 0 1px 3px rgba(111, 66, 193, 0.28); }
     #bulk-rates-btn-ok:hover { background: #5a32a3; color: #fff; }
     #bulk-rates-btn-ok:disabled { opacity: 0.75; cursor: wait; }

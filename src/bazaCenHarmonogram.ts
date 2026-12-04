@@ -117,6 +117,29 @@ function quoteSheet(sheetName: string): string {
   return `'${sheetName.replace(/'/g, "''")}'`;
 }
 
+function trimTrailingBlankHeaders(headers: string[]): string[] {
+  let end = headers.length;
+  while (end > 0 && headers[end - 1].trim() === '') {
+    end -= 1;
+  }
+  return headers.slice(0, end);
+}
+
+async function writeHeaderRow(
+  api: SheetsClient,
+  spreadsheetId: string,
+  sheetName: string,
+  headers: readonly string[],
+): Promise<void> {
+  const end = columnLetter(headers.length - 1);
+  await api.spreadsheets.values.update({
+    spreadsheetId,
+    range: `${quoteSheet(sheetName)}!A1:${end}1`,
+    valueInputOption: 'RAW',
+    requestBody: { values: [headers] },
+  });
+}
+
 function columnLetter(index: number): string {
   let n = index + 1;
   let letters = '';
@@ -478,36 +501,21 @@ export async function syncBazaCenHarmonogram(
   const currentValues = exists ? await readValues(api, spreadsheetId, sheetName) : [];
   const currentHeaders = (currentValues[0] ?? []).map((header) => String(header ?? ''));
   let headers = currentHeaders.some((header) => header.trim().length > 0)
-    ? currentHeaders
+    ? trimTrailingBlankHeaders(currentHeaders)
     : [...BAZA_CEN_HEADERS];
 
   if (!currentHeaders.some((header) => header.trim().length > 0)) {
-    await api.spreadsheets.values.update({
-      spreadsheetId,
-      range: `${quoteSheet(sheetName)}!A1`,
-      valueInputOption: 'RAW',
-      requestBody: { values: [headers] },
-    });
+    await writeHeaderRow(api, spreadsheetId, sheetName, headers);
   }
 
   if (headerIndex(headers, HARMONOGRAM_ID_HEADER) < 0) {
     headers = [...headers, HARMONOGRAM_ID_HEADER];
-    await api.spreadsheets.values.update({
-      spreadsheetId,
-      range: `${quoteSheet(sheetName)}!A1`,
-      valueInputOption: 'RAW',
-      requestBody: { values: [headers] },
-    });
+    await writeHeaderRow(api, spreadsheetId, sheetName, headers);
   }
 
   if (headerIndex(headers, BAZA_CEN_VALID_UNTIL_HEADER) < 0) {
     headers = [...headers, BAZA_CEN_VALID_UNTIL_HEADER];
-    await api.spreadsheets.values.update({
-      spreadsheetId,
-      range: `${quoteSheet(sheetName)}!A1`,
-      valueInputOption: 'RAW',
-      requestBody: { values: [headers] },
-    });
+    await writeHeaderRow(api, spreadsheetId, sheetName, headers);
   }
 
   const existing = parseBazaCenRows(
@@ -579,7 +587,7 @@ export async function syncBazaCenHarmonogram(
     duplicatesRemovedCount = plan.duplicateDeletes.length;
   }
 
-  await expandAllTables(api, spreadsheetId);
+  await expandAllTables(api, spreadsheetId, [sheetName]);
 
   logger?.info(
     'Baza cen harmonogram: sklepy %d, dopisane %d, dni zaktualizowane %d, adresy ujednolicone %d, duplikaty usunięte %d, nowa zakładka=%s',

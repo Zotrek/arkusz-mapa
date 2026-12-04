@@ -23,6 +23,8 @@ import {
   buildMapHtml,
   executePhase6,
 } from './phase6';
+import { docGenerateBrowserScript } from './map/browser/docGenerate.js';
+import { docModalBrowserScript } from './map/browser/docModal.js';
 import {
   MAP_SEARCH_FIT_PADDING,
   MAP_SEARCH_INPUT_DEBOUNCE_MS,
@@ -1425,10 +1427,336 @@ showMapErrorCard({
       expect(finish).toMatch(/renderDocxAndDownload\([^)]*\);\s*return true;/);
       expect(finish.split('return false;').length - 1).toBe(3);
       const manual = html.slice(html.indexOf('if (manualNumer) {'), html.indexOf('var numerManual = numEl'));
-      expect(manual).toContain('var docDownloaded = finishWithNumber(numerWpisany, true);');
+      expect(manual).toContain('var docDownloaded = skipWord ? Promise.resolve(false) : finishWithNumber(numerWpisany, true);');
       expect(manual.split('docDownloaded.then(function (downloaded) {').length - 1).toBe(2);
       expect(manual).toContain("(downloaded ? 'Dokument pobrany.\\n' : '') + 'Zapisano transport: ' + numerWpisany");
       expect(manual).toContain('Protokół też się nie pobrał (przyczyna na osobnej karcie).');
+    });
+
+    it('test_save_excel_button_when_present_should_write_register_without_word', () => {
+      const html = protocolHtml();
+      expect(html).toContain('id="doc-btn-save-excel"');
+      expect(html).toContain('Tylko zapisz w Excelu');
+      expect(html).toContain('Tylko zapisz w Excelu (wszystkie)');
+      expect(html).toContain('window.__docSkipWord = true');
+      expect(html).toContain('function wantsSkipWord_()');
+      const bulk = html.slice(html.indexOf('function runBulkDocGenerate('), html.indexOf('function runDocGenerate('));
+      expect(bulk).toContain('appendTransportRow(transportPayload)');
+      expect(bulk).toContain("skipWord ? Promise.resolve() : ensureDocxLibrariesLoaded()");
+      expect(bulk).toContain('if (!skipWord)');
+      expect(bulk).toContain("Zapisano w Excelu: ' + generated");
+      const singleStart = html.indexOf('function runDocGenerate(');
+      const single = html.slice(singleStart, html.indexOf('if (wordDocEnabled)', singleStart));
+      expect(single).toContain("showAwizacjaNotice_('Zapisano w Excelu: ' + numerWpisany");
+      expect(single).toContain("showAwizacjaNotice_('Zapisano w Excelu: ' + String(resp.numer || '')");
+      expect(single).toContain('assignBolecinAwizacja_(transportPayload, form.mdOpt)');
+      expect(single).toContain('assignRouteBody(transportPayload, form.routeFields)');
+    });
+
+    type ExcelSaveCalls = {
+      append: Array<Record<string, unknown>>;
+      render: string[];
+      libs: number;
+      notices: unknown[][];
+      closed: number;
+      cleared: number;
+      cards: Array<{ code?: string; summary?: string; effect?: string }>;
+      cutoffs: string[];
+    };
+
+    function loadExcelSaveHarness(options?: { offerBolecin?: boolean; appendResult?: { ok: boolean; numer?: string; error?: string; bolecinError?: string } }) {
+      const calls: ExcelSaveCalls = {
+        append: [],
+        render: [],
+        libs: 0,
+        notices: [],
+        closed: 0,
+        cleared: 0,
+        cards: [],
+        cutoffs: [],
+      };
+      const button = () => ({ disabled: false, onclick: null as null | (() => void) });
+      const els: Record<string, { disabled?: boolean; hidden?: boolean; textContent?: string; value?: string; onclick?: (() => void) | null }> = {
+        'doc-btn-ok': button(),
+        'doc-btn-save-excel': button(),
+        'doc-btn-cancel': button(),
+        'doc-modal': {},
+        'doc-inp-numer-zlecenia': { value: '' },
+        'doc-filter-info': { textContent: '' },
+      };
+      const point = {
+        adres: '62-320 Miłosław Leśna 1',
+        podmiotHandlowy: 'PH Sp.',
+        sklep: 'Sklep 1',
+        sealRows: [{ numerPlomby: 'A' }],
+      };
+      const windowState: Record<string, unknown> = {
+        __docSkipWord: false,
+        __docModalMode: 'single',
+        __docModalDataReady: true,
+        __currentDocPointIdx: 0,
+        __docPreviewNumer: '1460',
+        __docFilteredSeals: point.sealRows,
+        __docPreparedLists: null,
+        __bolecinAwizacjaChoice: null,
+        __docBulkPointJobs: [],
+        setTimeout(fn: () => void) {
+          fn();
+          return 1;
+        },
+      };
+      const form = {
+        pr: 'dane-przewoznika',
+        md: 'dane-dostawy',
+        prOpt: { label: 'GPW' },
+        mdOpt: { label: 'BIOSYSTEM' },
+        dz: '04.12.2026',
+        dzPlik: '04.12.26',
+        komentarz1: 'komentarz 1',
+        komentarz2: 'komentarz 2',
+        routeFields: { nazwaTrasy: 'GPW-04.12.26-01', stawkaTrasy: '100' },
+      };
+      const appendResult = options?.appendResult ?? { ok: true, numer: '1500' };
+      const sandbox: Record<string, unknown> = {
+        window: windowState,
+        document: {
+          getElementById(id: string) {
+            return els[id] ?? null;
+          },
+          querySelectorAll() {
+            return [];
+          },
+        },
+        console,
+        Promise,
+        transportApiEnabled: true,
+        wordDocEnabled: true,
+        adresy: [point, { ...point, adres: 'Drugie 2', sklep: 'Sklep 2' }],
+        formForGenerate: () => form,
+        offerBolecinAwizacja_: () => options?.offerBolecin === true && !windowState.__bolecinAwizacjaChoice,
+        resolveRouteFieldsBeforeSave: (fields: unknown) => Promise.resolve(fields),
+        aggregateRodzajZbiorkiFromSealRows: () => 'manualna',
+        iloscWorkowFromAwizacja_: (count: number) => count,
+        assignRouteBody(payload: Record<string, unknown>, fields: { nazwaTrasy?: string; stawkaTrasy?: string } | null) {
+          if (!fields) return;
+          payload.nazwaTrasy = fields.nazwaTrasy;
+          payload.stawkaTrasy = fields.stawkaTrasy;
+        },
+        assignBolecinAwizacja_(payload: Record<string, unknown>) {
+          const choice = windowState.__bolecinAwizacjaChoice as { add?: boolean; okno?: string } | null;
+          if (!choice || !choice.add) return;
+          payload.awizujBolecin = true;
+          payload.oknoAwizacji = choice.okno || '';
+        },
+        assignBulkBolecinAwizacja_(payload: Record<string, unknown>, mdOpt: unknown) {
+          (sandbox.assignBolecinAwizacja_ as (payload: Record<string, unknown>, mdOpt: unknown) => void)(payload, mdOpt);
+        },
+        isManualTransportNumer(inputValue: string, previewNumer: string) {
+          const value = String(inputValue || '').trim();
+          return value !== '' && value !== String(previewNumer || '');
+        },
+        appendTransportRow(payload: Record<string, unknown>) {
+          calls.append.push({ ...payload });
+          return Promise.resolve(appendResult);
+        },
+        rememberRouteAfterSuccessfulSave() {},
+        updateTransportCutoffAfterAppend(_point: unknown, dz: string) {
+          calls.cutoffs.push(dz);
+        },
+        showAwizacjaNotice_(...args: unknown[]) {
+          calls.notices.push(args);
+        },
+        closeDocModal() {
+          calls.closed += 1;
+        },
+        clearBulkSelection() {
+          calls.cleared += 1;
+        },
+        delayMs() {
+          return Promise.resolve();
+        },
+        ensureDocxLibrariesLoaded() {
+          calls.libs += 1;
+          return Promise.resolve();
+        },
+        renderDocxAndDownload(_p: unknown, _pr: unknown, _md: unknown, _prOpt: unknown, _dz: unknown, _dzPlik: unknown, numer: string) {
+          calls.render.push(numer);
+        },
+        rebuildDocPreparedLists() {},
+        buildDocListsFromSealRows() {
+          return { lista: '1' };
+        },
+        setTransportDatesLoading() {},
+        mapApiErrorCard_(report: { code?: string; summary?: string; effect?: string }) {
+          calls.cards.push(report);
+        },
+        showMapFormError_() {},
+        showMapErrorCard(report: { code?: string; summary?: string; effect?: string }) {
+          calls.cards.push(report);
+        },
+        docGenerateCrashed_(err: unknown) {
+          throw err;
+        },
+        initDocComboboxes() {},
+        initDayMultiPickers() {},
+        closeBulkRatesModal() {},
+        runBulkRatesSave() {},
+        syncBulkRatesTargetUi() {},
+        validateBulkRatesFields() {},
+        closeBolecinAwizacjaModal_() {},
+        acceptBolecinAwizacja_() {},
+        refreshAllDocPreparedLists() {},
+        onRouteCheckboxChange() {},
+        onRouteNameInput() {},
+        onNowaTrasaClick() {},
+        onRouteRateInput() {},
+        refreshRouteNameField() {},
+      };
+      sandbox.formForGenerate_ = sandbox.formForGenerate;
+      runInNewContext(docGenerateBrowserScript(), sandbox);
+      const runDocGenerate = sandbox.runDocGenerate as () => void;
+      return {
+        calls,
+        els,
+        windowState,
+        runDocGenerate,
+        clickExcel() {
+          const btn = els['doc-btn-save-excel'];
+          if (!btn?.onclick) throw new Error('Brak przycisku Tylko zapisz w Excelu');
+          btn.onclick();
+        },
+        clickWord() {
+          const btn = els['doc-btn-ok'];
+          if (!btn?.onclick) throw new Error('Brak przycisku Pobierz .docx');
+          btn.onclick();
+        },
+      };
+    }
+
+    async function flushExcelSave() {
+      for (let i = 0; i < 20; i += 1) await Promise.resolve();
+    }
+
+    it('test_save_excel_when_single_point_should_append_register_row_without_word', async () => {
+      const excel = loadExcelSaveHarness();
+      excel.clickExcel();
+      await flushExcelSave();
+      const word = loadExcelSaveHarness();
+      word.clickWord();
+      await flushExcelSave();
+
+      expect(excel.calls.append).toEqual(word.calls.append);
+      expect(excel.calls.append[0]).toMatchObject({
+        numer: '',
+        adresSklepu: '62-320 Miłosław Leśna 1',
+        podmiotHandlowy: 'PH Sp.',
+        sklep: 'Sklep 1',
+        dataOdbioru: '04.12.2026',
+        ktoOdbiera: 'GPW',
+        miejsceZrzutu: 'BIOSYSTEM',
+        rodzajZbiorki: 'manualna',
+        iloscWorkow: 1,
+        komentarz1: 'komentarz 1',
+        komentarz2: 'komentarz 2',
+        nazwaTrasy: 'GPW-04.12.26-01',
+        stawkaTrasy: '100',
+      });
+      expect(excel.calls.render).toEqual([]);
+      expect(excel.calls.libs).toBe(0);
+      expect(excel.calls.notices[0]?.[0]).toBe('Zapisano w Excelu: 1500');
+      expect(excel.calls.closed).toBe(1);
+      expect(excel.calls.cutoffs).toEqual(['04.12.2026']);
+      expect(word.calls.render).toEqual(['1500']);
+      expect(word.calls.libs).toBe(1);
+    });
+
+    it('test_save_excel_when_manual_number_should_save_typed_number_without_word', async () => {
+      const excel = loadExcelSaveHarness();
+      excel.els['doc-inp-numer-zlecenia'].value = '9999';
+      excel.clickExcel();
+      await flushExcelSave();
+
+      expect(excel.calls.append[0]?.numer).toBe('9999');
+      expect(excel.calls.render).toEqual([]);
+      expect(excel.calls.libs).toBe(0);
+      expect(excel.calls.notices[0]?.[0]).toBe('Zapisano w Excelu: 9999');
+    });
+
+    it('test_save_excel_when_manual_number_save_fails_should_not_mention_protocol', async () => {
+      const excel = loadExcelSaveHarness({ appendResult: { ok: false, error: 'arkusz zajęty' } });
+      excel.els['doc-inp-numer-zlecenia'].value = '9999';
+      excel.clickExcel();
+      await flushExcelSave();
+
+      expect(excel.calls.append[0]?.numer).toBe('9999');
+      expect(excel.calls.render).toEqual([]);
+      expect(excel.calls.libs).toBe(0);
+      expect(excel.calls.cards[0]?.effect).toBe('Wiersz rejestru transportu może nie być w arkuszu.');
+      expect(excel.calls.cards[0]?.effect).not.toContain('Protokół');
+    });
+
+    it('test_save_excel_when_bulk_should_append_each_point_without_word', async () => {
+      const excel = loadExcelSaveHarness();
+      excel.windowState.__docModalMode = 'bulk';
+      excel.windowState.__docBulkPointJobs = [
+        { pointIdx: 0, filteredSeals: [{ numerPlomby: 'A' }] },
+        { pointIdx: 1, filteredSeals: [{ numerPlomby: 'B' }, { numerPlomby: 'C' }] },
+      ];
+      excel.clickExcel();
+      await flushExcelSave();
+
+      expect(excel.calls.append).toHaveLength(2);
+      expect(excel.calls.append[0]?.iloscWorkow).toBe(1);
+      expect(excel.calls.append[1]?.iloscWorkow).toBe(2);
+      expect(excel.calls.append[1]?.adresSklepu).toBe('Drugie 2');
+      expect(excel.calls.render).toEqual([]);
+      expect(excel.calls.libs).toBe(0);
+      expect(excel.calls.notices[0]?.[0]).toBe('Zapisano w Excelu: 2 wiersze.');
+      expect(excel.calls.cleared).toBe(1);
+      expect(excel.calls.closed).toBe(1);
+    });
+
+    it('test_save_excel_when_bolecin_awizacja_accepted_should_keep_skip_word_and_mark_awizacja', async () => {
+      const excel = loadExcelSaveHarness({ offerBolecin: true });
+      excel.clickExcel();
+      await flushExcelSave();
+      expect(excel.calls.append).toHaveLength(0);
+      expect(excel.windowState.__docSkipWord).toBe(true);
+
+      excel.windowState.__bolecinAwizacjaChoice = { add: true, okno: '8:00–12:00' };
+      excel.runDocGenerate();
+      await flushExcelSave();
+
+      expect(excel.calls.append).toHaveLength(1);
+      expect(excel.calls.append[0]).toMatchObject({ awizujBolecin: true, oknoAwizacji: '8:00–12:00' });
+      expect(excel.calls.render).toEqual([]);
+      expect(excel.calls.libs).toBe(0);
+      expect(excel.calls.notices[0]?.[0]).toBe('Zapisano w Excelu: 1500');
+    });
+
+    it('test_setDocModalMode_when_transport_api_missing_should_hide_excel_button', () => {
+      const src = docModalBrowserScript();
+      const fnSrc = src.slice(src.indexOf('function setDocModalMode'), src.indexOf('function preparePointDocSeals'));
+      const excelBtn = { hidden: false, textContent: '' };
+      const ctx = {
+        transportApiEnabled: true,
+        window: { __bulkDocPointIdxs: [0, 1], __docModalMode: '' },
+        document: {
+          getElementById(id: string) {
+            if (id === 'doc-btn-save-excel') return excelBtn;
+            if (id === 'doc-btn-ok') return { textContent: '' };
+            return { hidden: false, textContent: '' };
+          },
+        },
+      };
+      const setMode = runInNewContext(`${fnSrc}\nsetDocModalMode;`, ctx) as (mode: string) => void;
+      setMode('single');
+      expect(excelBtn.hidden).toBe(false);
+      expect(excelBtn.textContent).toBe('Tylko zapisz w Excelu');
+      ctx.transportApiEnabled = false;
+      setMode('bulk');
+      expect(excelBtn.hidden).toBe(true);
+      expect(excelBtn.textContent).toBe('Tylko zapisz w Excelu (wszystkie)');
     });
 
     it('test_ensureDocxLibrariesLoaded_when_script_fails_should_load_again_on_next_call', async () => {

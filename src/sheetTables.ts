@@ -1,6 +1,7 @@
 /**
- * Tabela Arkuszów ma własny zakres. values.append / setValues pod nią go nie powiększa.
+ * Tabela Arkuszów ma własny zakres. values.append / setValues pod nią i obok niej go nie powiększa.
  * Rozciąga każdą tabelę od A1 do ostatniego wiersza z danymi. Nie skraca.
+ * Kolumny rosną tylko dla zakładek podanych w `widenColumnSheets` (nagłówek szerszy niż tabela).
  */
 
 export interface SheetTableInfo {
@@ -14,6 +15,7 @@ export interface SheetTableInfo {
       startColumnIndex?: number;
       endColumnIndex?: number;
     };
+    columnProperties?: TableColumnProperty[];
   }>;
 }
 
@@ -27,13 +29,33 @@ export type TableExpandClient = {
   };
 };
 
+export interface TableColumnProperty {
+  columnIndex?: number;
+  columnName?: string;
+  columnType?: string;
+  dataValidationRule?: unknown;
+}
+
+/** Nagłówek bez pustych komórek na końcu. Szerokość tabeli liczy się z tego wiersza. */
+export function trimmedHeaderCells(values: unknown[][]): string[] {
+  const header = (values[0] ?? []).map((cell) => String(cell ?? ''));
+  let end = header.length;
+  while (end > 0 && header[end - 1].trim() === '') {
+    end -= 1;
+  }
+  return header.slice(0, end);
+}
+
 /**
- * Tabela od A1, krótsza niż dane na zakładce → tylko dłuższy endRowIndex.
+ * Tabela od A1. Wiersze rosną do ostatniego wiersza z danymi.
+ * Kolumny rosną tylko tam, gdzie caller podał nagłówek szerszy niż tabela
+ * (nowe pole ma wejść do tabeli Excela, nie zostać obok niej).
  * Nie skraca i nie rusza tabel, które nie zaczynają się w A1.
  */
 export function tableExpandRequests(
   sheets: SheetTableInfo[],
   rowCountByTitle: ReadonlyMap<string, number>,
+  headerByTitle: ReadonlyMap<string, readonly string[]> = new Map(),
 ): Array<{
   updateTable: {
     table: {
@@ -45,8 +67,9 @@ export function tableExpandRequests(
         startColumnIndex: number;
         endColumnIndex: number;
       };
+      columnProperties?: TableColumnProperty[];
     };
-    fields: 'range';
+    fields: string;
   };
 }> {
   const requests: Array<{
@@ -60,13 +83,15 @@ export function tableExpandRequests(
           startColumnIndex: number;
           endColumnIndex: number;
         };
+        columnProperties?: TableColumnProperty[];
       };
-      fields: 'range';
+      fields: string;
     };
   }> = [];
   for (const sheet of sheets) {
     const rowCount = rowCountByTitle.get(sheet.title);
     if (rowCount == null || rowCount < 1) continue;
+    const header = headerByTitle.get(sheet.title) ?? [];
     for (const table of sheet.tables) {
       const range = table.range;
       const tableId = table.tableId;
@@ -77,22 +102,45 @@ export function tableExpandRequests(
       const endCol = range.endColumnIndex;
       if (endRow == null || endCol == null) continue;
       if (startRow !== 0 || startCol !== 0) continue;
-      if (endRow >= rowCount) continue;
-      requests.push({
-        updateTable: {
-          table: {
-            tableId,
-            range: {
-              sheetId: sheet.sheetId,
-              startRowIndex: 0,
-              endRowIndex: rowCount,
-              startColumnIndex: 0,
-              endColumnIndex: endCol,
-            },
-          },
-          fields: 'range',
+      const nextEndRow = Math.max(endRow, rowCount);
+      const nextEndCol = Math.max(endCol, header.length);
+      if (nextEndRow === endRow && nextEndCol === endCol) continue;
+      const tableUpdate: {
+        tableId: string;
+        range: {
+          sheetId: number;
+          startRowIndex: number;
+          endRowIndex: number;
+          startColumnIndex: number;
+          endColumnIndex: number;
+        };
+        columnProperties?: TableColumnProperty[];
+      } = {
+        tableId,
+        range: {
+          sheetId: sheet.sheetId,
+          startRowIndex: 0,
+          endRowIndex: nextEndRow,
+          startColumnIndex: 0,
+          endColumnIndex: nextEndCol,
         },
-      });
+      };
+      let fields = 'range';
+      const grownColumns = nextEndCol - endCol;
+      const existing = table.columnProperties;
+      if (grownColumns > 0 && existing && existing.length === endCol - startCol) {
+        const columnProperties = existing.map((property) => ({ ...property }));
+        for (let offset = 0; offset < grownColumns; offset += 1) {
+          const columnIndex = existing.length + offset;
+          columnProperties.push({
+            columnIndex,
+            columnName: header[startCol + columnIndex] ?? '',
+          });
+        }
+        tableUpdate.columnProperties = columnProperties;
+        fields = 'range,columnProperties';
+      }
+      requests.push({ updateTable: { table: tableUpdate, fields } });
     }
   }
   return requests;
@@ -167,14 +215,18 @@ function quoteSheet(sheetName: string): string {
   return `'${sheetName.replace(/'/g, "''")}'`;
 }
 
-/** Każda zakładka pliku, która ma tabelę od A1 krótszą niż dane. */
+/**
+ * Każda zakładka pliku, która ma tabelę od A1 krótszą niż dane.
+ * `widenColumnSheets`: te zakładki dostają też nowe kolumny nagłówka (pole tabeli).
+ */
 export async function expandAllTables(
   api: TableExpandClient,
   spreadsheetId: string,
+  widenColumnSheets: readonly string[] = [],
 ): Promise<number> {
   const metaResponse = await api.spreadsheets.get({
     spreadsheetId,
-    fields: 'sheets(properties(sheetId,title),basicFilter,filterViews,tables(tableId,range))',
+    fields: 'sheets(properties(sheetId,title),basicFilter,filterViews,tables(tableId,range,columnProperties))',
   });
   const rawSheets =
     (
@@ -209,7 +261,9 @@ export async function expandAllTables(
     });
   }
   if (candidates.length === 0) return 0;
+  const widen = new Set(widenColumnSheets);
   const rowCountByTitle = new Map<string, number>();
+  const headerByTitle = new Map<string, string[]>();
   for (const sheet of candidates) {
     const response = await api.spreadsheets.values.get({
       spreadsheetId,
@@ -217,11 +271,15 @@ export async function expandAllTables(
     });
     const values = ((response.data as { values?: unknown[][] }).values ?? []) as unknown[][];
     rowCountByTitle.set(sheet.title, values.length);
+    if (widen.has(sheet.title)) {
+      headerByTitle.set(sheet.title, trimmedHeaderCells(values));
+    }
   }
   const requests = [
     ...tableExpandRequests(
       candidates.filter((sheet) => sheet.tables.length > 0),
       rowCountByTitle,
+      headerByTitle,
     ),
     ...candidates.flatMap((sheet) =>
       filterExpandRequests(

@@ -66,6 +66,7 @@ export function wordModalHtml(): string {
       <p id="doc-filter-info" class="doc-filter-info" aria-live="polite"></p>
       <div class="doc-modal-actions">
         <button type="button" id="doc-btn-cancel">Anuluj</button>
+        <button type="button" id="doc-btn-save-excel" class="excel">Tylko zapisz w Excelu</button>
         <button type="button" id="doc-btn-ok">Pobierz .docx</button>
       </div>
     </div>

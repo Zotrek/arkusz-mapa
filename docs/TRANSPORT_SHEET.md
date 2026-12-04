@@ -241,6 +241,8 @@ Bez `TRANSPORT_WEBAPP_URL` mapa generuje protokoły **bez** zapisu do arkusza (n
 
 5. **Pobierz .docx** — zapis wiersza w arkuszu, potem pobranie Worda z numerem z serwera. Jeśli użytkownik **zmieni** numer w polu (względem podglądu), zapisany i w dokumencie będzie ten wpisany ręcznie; bez zmiany — atomowa numeracja po stronie serwera. Pola **Komentarz 1** / **Komentarz 2** w modalu trafiają tylko do arkusza (kolumny 19–20), nie do protokołu Word.
 
+   **Tylko zapisz w Excelu** — ten sam zapis co „Pobierz .docx” (rejestr transportu, trasa, awizacja Bolęcin), bez pliku Word. W zbiorczym podpis to „Tylko zapisz w Excelu (wszystkie)”. Przycisk jest tylko przy `TRANSPORT_WEBAPP_URL`.
+
 6. **Bolęcin** — gdy miejsce dostawy to Bolęcin lub Biosystem, przed generowaniem otwiera się okno awizacji. **Ile worków** jest uzupełnione liczbą worków z protokołu; można ją poprawić. W zbiorczym jest **jedna suma** worków ze wszystkich protokołów awizowanych razem (nie osobna liczba przy każdym punkcie) i do arkusza Bolęcin wchodzi **jeden** wspólny wiersz: adres i nazwa z pól okna, zsumowane worki, wspólne okno, nr rejestracyjny i rodzaj transportu. Każdy protokół nadal ma własny wiersz w rejestrze transportu, ze swoją liczbą worków. **Generuj bez awizacji** robi same protokoły. Protokół i wiersz rejestru powstają także wtedy, gdy dopisanie do Bolęcina się nie uda — wtedy komunikat podaje `bolecinError`. Adres i nazwa w tym oknie: założenie poniżej.
 
 

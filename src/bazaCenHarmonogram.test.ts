@@ -541,4 +541,72 @@ describe('syncBazaCenHarmonogram', () => {
       ],
     ]);
   });
+
+  it('test_syncBazaCenHarmonogram_when_until_column_missing_should_add_it_to_the_table', async () => {
+    const oldHeaders = BAZA_CEN_HEADERS.filter((header) => header !== 'Do kiedy obowiązuje cena');
+    const priced = ['32-100 Proszowice 3 Maja 10', 'Interzero', 'Trasa A', '20', '2', '100', '01.01.2026', 'pn, cz', ''];
+    const values = new Map<string, string[][]>([
+      [SHEET_NAME_ODEBRANE_Z_HARMONOGRAMU, [ODEBRANE_HEADERS, odebraneRow()]],
+      [SHEET_NAME_BAZA_CEN_HARMONOGRAM, [[...oldHeaders], priced]],
+    ]);
+    const api = {
+      spreadsheets: {
+        get: vi.fn(async () => ({
+          data: {
+            sheets: [
+              { properties: { title: SHEET_NAME_ODEBRANE_Z_HARMONOGRAMU, sheetId: 1 } },
+              {
+                properties: { title: SHEET_NAME_BAZA_CEN_HARMONOGRAM, sheetId: 2 },
+                tables: [
+                  {
+                    tableId: 't-baza',
+                    range: { startRowIndex: 0, endRowIndex: 2, startColumnIndex: 0, endColumnIndex: oldHeaders.length },
+                    columnProperties: oldHeaders.map((columnName, columnIndex) => ({
+                      columnIndex,
+                      columnName,
+                      columnType: 'TEXT',
+                    })),
+                  },
+                ],
+              },
+            ],
+          },
+        })),
+        batchUpdate: vi.fn(),
+        values: {
+          get: vi.fn(async (args: { range: string }) => {
+            const title = [...values.keys()].find((name) => args.range.startsWith(`'${name}'`));
+            return { data: { values: title ? values.get(title) : [] } };
+          }),
+          update: vi.fn(async (args: { range: string; requestBody: { values: string[][] } }) => {
+            const current = values.get(SHEET_NAME_BAZA_CEN_HARMONOGRAM) ?? [];
+            values.set(SHEET_NAME_BAZA_CEN_HARMONOGRAM, [
+              args.requestBody.values[0] as string[],
+              ...current.slice(1),
+            ]);
+          }),
+          append: vi.fn(),
+          batchUpdate: vi.fn(),
+        },
+      },
+    };
+
+    await syncBazaCenHarmonogram(api, { spreadsheetId: 'ewidencja' });
+
+    expect(api.spreadsheets.values.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        range: `'${SHEET_NAME_BAZA_CEN_HARMONOGRAM}'!A1:J1`,
+        requestBody: { values: [[...BAZA_CEN_HEADERS]] },
+      }),
+    );
+    const tableUpdates = api.spreadsheets.batchUpdate.mock.calls
+      .map((call) => call[0].requestBody.requests as Array<{ updateTable?: { table: { range: { endColumnIndex: number }; columnProperties?: Array<{ columnName?: string }> } } }>)
+      .flat()
+      .filter((request) => request.updateTable);
+    expect(tableUpdates).toHaveLength(1);
+    expect(tableUpdates[0]?.updateTable?.table.range.endColumnIndex).toBe(BAZA_CEN_HEADERS.length);
+    expect(tableUpdates[0]?.updateTable?.table.columnProperties?.at(-1)?.columnName).toBe(
+      'Do kiedy obowiązuje cena',
+    );
+  });
 });

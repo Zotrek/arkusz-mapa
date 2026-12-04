@@ -566,6 +566,8 @@ export function routeFormBrowserScript(): string {
       console.error(err);
       var okBtn = document.getElementById('doc-btn-ok');
       if (okBtn) okBtn.disabled = false;
+      var excelBtn = document.getElementById('doc-btn-save-excel');
+      if (excelBtn) excelBtn.disabled = false;
       setTransportDatesLoading(false);
       showMapErrorCard({
         code: 'MAP-E-DOC-GENERATE',

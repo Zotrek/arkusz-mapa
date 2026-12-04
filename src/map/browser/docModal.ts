@@ -9,6 +9,7 @@ export function docModalBrowserScript(): string {
       var singleNumerWrap = document.getElementById('doc-single-numer-wrap');
       var bulkNumerInfo = document.getElementById('doc-bulk-numer-info');
       var okBtn = document.getElementById('doc-btn-ok');
+      var excelBtn = document.getElementById('doc-btn-save-excel');
       if (titleEl) {
         titleEl.textContent = isBulk
           ? 'Generuj dokumenty Word (' + (window.__bulkDocPointIdxs || []).length + ' punktów)'
@@ -18,6 +19,10 @@ export function docModalBrowserScript(): string {
       if (singleNumerWrap) singleNumerWrap.hidden = isBulk;
       if (bulkNumerInfo) bulkNumerInfo.hidden = !isBulk;
       if (okBtn) okBtn.textContent = isBulk ? 'Pobierz wszystkie .docx' : 'Pobierz .docx';
+      if (excelBtn) {
+        excelBtn.hidden = !transportApiEnabled;
+        excelBtn.textContent = isBulk ? 'Tylko zapisz w Excelu (wszystkie)' : 'Tylko zapisz w Excelu';
+      }
     }
     function preparePointDocSeals(pointIdx) {
       var p = adresy[pointIdx];
@@ -55,9 +60,11 @@ export function docModalBrowserScript(): string {
       var filterInfo = document.getElementById('doc-filter-info');
       var bulkNumerInfo = document.getElementById('doc-bulk-numer-info');
       var okBtn = document.getElementById('doc-btn-ok');
+      var excelBtn = document.getElementById('doc-btn-save-excel');
       if (filterInfo) filterInfo.textContent = 'Przygotowywanie danych…';
       if (bulkNumerInfo) bulkNumerInfo.textContent = '';
       if (okBtn) okBtn.disabled = true;
+      if (excelBtn) excelBtn.disabled = true;
       setTransportDatesLoading(true, 'Ładowanie danych dokumentów…');
       renderBulkPointsList(indices);
       indices.forEach(function (idx) {
@@ -96,6 +103,7 @@ export function docModalBrowserScript(): string {
         }
         window.__docModalDataReady = true;
         if (okBtn) okBtn.disabled = false;
+        if (excelBtn) excelBtn.disabled = false;
         setTransportDatesLoading(false);
       }
       if (transportApiEnabled) {
@@ -132,13 +140,16 @@ export function docModalBrowserScript(): string {
       window.__docFilteredSeals = (p && p.sealRows) ? sealRowsForCollection(p.sealRows) : [];
       var filterInfo = document.getElementById('doc-filter-info');
       var okBtn = document.getElementById('doc-btn-ok');
+      var excelBtn = document.getElementById('doc-btn-save-excel');
       if (filterInfo) filterInfo.textContent = 'Ładowanie danych transportu…';
       if (okBtn) okBtn.disabled = true;
+      if (excelBtn) excelBtn.disabled = true;
       setTransportDatesLoading(true, 'Ładowanie danych dokumentu…');
       var numEl = document.getElementById('doc-inp-numer-zlecenia');
       function finishLoading() {
         window.__docModalDataReady = true;
         if (okBtn) okBtn.disabled = false;
+        if (excelBtn) excelBtn.disabled = false;
         setTransportDatesLoading(false);
       }
       if (!transportApiEnabled) {
@@ -376,6 +387,7 @@ export function docModalBrowserScript(): string {
       window.__bulkDocPointIdxs = [];
       window.__bolecinAwizacjaChoice = null;
       window.__bolecinAwizacjaForm = null;
+      window.__docSkipWord = false;
       setDocModalMode('single');
       resetRouteFormForOpen();
       var m = document.getElementById('doc-modal');
@@ -413,6 +425,7 @@ export function docModalBrowserScript(): string {
       window.__bulkDocPointIdxs = indices.slice();
       window.__bolecinAwizacjaChoice = null;
       window.__bolecinAwizacjaForm = null;
+      window.__docSkipWord = false;
       setDocModalMode('bulk');
       resetRouteFormForOpen();
       var m = document.getElementById('doc-modal');

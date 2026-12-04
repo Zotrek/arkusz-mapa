@@ -350,6 +350,8 @@ export function markersPopupBrowserScript(): string {
       el.setAttribute('aria-busy', on ? 'true' : 'false');
       var okBtn = document.getElementById('doc-btn-ok');
       if (okBtn) okBtn.disabled = on;
+      var excelBtn = document.getElementById('doc-btn-save-excel');
+      if (excelBtn) excelBtn.disabled = on;
       var awAddBtn = document.getElementById('bolecin-aw-add');
       if (awAddBtn) awAddBtn.disabled = on;
       if (typeof document.querySelectorAll === 'function') {
