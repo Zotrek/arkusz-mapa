@@ -1524,9 +1524,17 @@ function rowMatchesShop_(rowPodmiot, rowAdres, podmiot, adres) {
  * Od adresu do kolumny 10 (transport się odbył). Komórki poza siatką nie ma w wierszu: to samo co pusta.
  * `nie` nie wchodzi w ostatnią datę. Inna wartość, także pusta, zostaje odbiorem.
  */
-function readTransportPickupRows_(sheet, lastRow) {
-  var width = COL.transportOdbył - COL.adres + 1;
-  return sheet.getRange(2, COL.adres, lastRow, width).getValues();
+/**
+ * Wycinek od kolumny adresu do „transport się odbył”.
+ * Na zgłoszenie: adres w B, flaga w J. Harmonogram: adres w A, flaga w I.
+ * W obu wycinkach podmiot jest +1, data +3, kto +4, flaga +8.
+ */
+function readTransportPickupRows_(sheet, lastRow, kind) {
+  var schedule = kind === 'schedule';
+  var start = schedule ? SCHEDULE_COL.adres : COL.adres;
+  var endCol = schedule ? SCHEDULE_COL.transportOdbył : COL.transportOdbył;
+  var width = endCol - start + 1;
+  return sheet.getRange(2, start, lastRow, width).getValues();
 }
 
 function transportDidNotHappen_(row) {
@@ -1536,44 +1544,50 @@ function transportDidNotHappen_(row) {
 }
 
 /**
- * Jednorazowy skan arkusza: klucz sklepu → { ms, ktoOdbiera } z wiersza o max dacie odbioru.
- * Przy tej samej dacie wygrywa późniejszy wiersz (kolejność w arkuszu).
- * Wiersz z kolumną 10 = `nie` nie ustawia daty odcięcia.
+ * Klucz sklepu → { ms, ktoOdbiera } z wiersza o max dacie odbioru.
+ * Skanuje rejestr Na zgłoszenie i Harmonogram (legacy + miesięczne).
+ * Przy tej samej dacie wygrywa późniejszy wiersz. Remis między rejestrami
+ * zostawia harmonogram, bo jest skanowany drugi.
+ * Wiersz z „transport się odbył” = `nie` nie ustawia daty odcięcia.
  */
 function buildBulkLastTransportDatesMap_() {
   var result = {};
-  var sheets = listRegisterSheets_('report');
-  var s;
-  for (s = 0; s < sheets.length; s++) {
-    var sheet = sheets[s].sheet;
-    var lastRow = sheet.getLastRow();
-    if (lastRow < 2) {
-      continue;
-    }
-    var rows = readTransportPickupRows_(sheet, lastRow);
-    var i;
-    for (i = 0; i < rows.length; i++) {
-      if (transportDidNotHappen_(rows[i])) {
+  var kinds = ['report', 'schedule'];
+  var k;
+  for (k = 0; k < kinds.length; k++) {
+    var sheets = listRegisterSheets_(kinds[k]);
+    var s;
+    for (s = 0; s < sheets.length; s++) {
+      var sheet = sheets[s].sheet;
+      var lastRow = sheet.getLastRow();
+      if (lastRow < 2) {
         continue;
       }
-      var rowAdres = rows[i][0];
-      var rowPodmiot = rows[i][1];
-      var rowData = rows[i][3];
-      var rowKto = rows[i][4];
-      var key = buildTransportShopKey_(rowPodmiot, rowAdres);
-      if (!key || key === '\0') {
-        continue;
-      }
-      var ms = parseDateToMs_(rowData);
-      if (ms == null) {
-        continue;
-      }
-      var prev = result[key];
-      if (prev == null || ms >= prev.ms) {
-        result[key] = {
-          ms: ms,
-          ktoOdbiera: String(rowKto || '').trim(),
-        };
+      var rows = readTransportPickupRows_(sheet, lastRow, kinds[k]);
+      var i;
+      for (i = 0; i < rows.length; i++) {
+        if (transportDidNotHappen_(rows[i])) {
+          continue;
+        }
+        var rowAdres = rows[i][0];
+        var rowPodmiot = rows[i][1];
+        var rowData = rows[i][3];
+        var rowKto = rows[i][4];
+        var key = buildTransportShopKey_(rowPodmiot, rowAdres);
+        if (!key || key === '\0') {
+          continue;
+        }
+        var ms = parseDateToMs_(rowData);
+        if (ms == null) {
+          continue;
+        }
+        var prev = result[key];
+        if (prev == null || ms >= prev.ms) {
+          result[key] = {
+            ms: ms,
+            ktoOdbiera: String(rowKto || '').trim(),
+          };
+        }
       }
     }
   }

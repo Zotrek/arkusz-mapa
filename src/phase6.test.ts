@@ -46,6 +46,7 @@ import {
   addressMatchesSearch,
   buildTransportShopKey,
   formatWojewodztwoFilterSummary,
+  mapPointMatchesPrzewoznikFilter,
   mapPointMatchesSearch,
   mapPointMatchesWgHarmonogramuFilter,
   mapPointMatchesAutomatykaTmsFilter,
@@ -56,6 +57,7 @@ import {
   podwykoOptionMatchesSearch,
   resolveTransportCutoffMsForPoint,
   resolveTransportLastForPoint,
+  uniquePrzewoznicy,
   uniqueWojewodztwaFromMapPoints,
 } from './map/searchFilters';
 import { isBolecinPlace } from './harmonogramGroup';
@@ -665,6 +667,58 @@ describe('phase6', () => {
       expect(html).toContain('Mazowieckie');
       expect(html).toContain('Wielkopolskie');
       expect(html).toContain('Małopolskie');
+    });
+
+    it('test_mapPointMatchesPrzewoznikFilter_when_empty_should_show_all', () => {
+      expect(mapPointMatchesPrzewoznikFilter('GPW', [], '')).toBe(true);
+      expect(mapPointMatchesPrzewoznikFilter('', [], '')).toBe(true);
+      expect(mapPointMatchesPrzewoznikFilter(undefined, ['wszystkie'], '  ')).toBe(true);
+    });
+
+    it('test_mapPointMatchesPrzewoznikFilter_when_category_selected_should_match_normalized_name', () => {
+      expect(mapPointMatchesPrzewoznikFilter('GPW', ['gpw'], '')).toBe(true);
+      expect(mapPointMatchesPrzewoznikFilter(' gpw ', ['GPW'], '')).toBe(true);
+      expect(mapPointMatchesPrzewoznikFilter('Janex', ['gpw'], '')).toBe(false);
+      expect(mapPointMatchesPrzewoznikFilter('', ['gpw'], '')).toBe(false);
+      expect(mapPointMatchesPrzewoznikFilter(undefined, ['gpw', 'janex'], '')).toBe(false);
+      expect(mapPointMatchesPrzewoznikFilter('Janex', ['gpw', 'janex'], '')).toBe(true);
+    });
+
+    it('test_mapPointMatchesPrzewoznikFilter_when_query_and_category_should_require_both', () => {
+      expect(mapPointMatchesPrzewoznikFilter('Blue Cargo', [], 'cargo')).toBe(true);
+      expect(mapPointMatchesPrzewoznikFilter('Blue Cargo', [], 'janex')).toBe(false);
+      expect(mapPointMatchesPrzewoznikFilter('Blue Cargo', ['blue cargo'], 'blue')).toBe(true);
+      expect(mapPointMatchesPrzewoznikFilter('Janex', ['blue cargo', 'janex'], 'blue')).toBe(false);
+      expect(mapPointMatchesPrzewoznikFilter('', [], 'gpw')).toBe(false);
+    });
+
+    it('test_uniquePrzewoznicy_when_same_name_differs_by_case_should_keep_one_category', () => {
+      expect(uniquePrzewoznicy([' gpw ', 'GPW', '', 'Janex', 'janex'])).toEqual([
+        { key: 'gpw', label: 'gpw' },
+        { key: 'janex', label: 'Janex' },
+      ]);
+    });
+
+    it('test_buildMapHtml_when_transport_url_given_should_embed_przewoznik_filter', () => {
+      const html = buildMapHtml(
+        sampleGeocoded(),
+        [],
+        'https://example.com/woj.json',
+        [],
+        [],
+        { templateBase64: 'UEsDBA==', podwykoOptions: [] },
+        'https://script.google.com/macros/s/test/exec',
+      );
+      expect(html).toContain('map-przewoznik-filter');
+      expect(html).toContain('map-przewoznik-search');
+      expect(html).toContain('Ostatni przewoźnik');
+      expect(html).toContain('Szukaj przewoźnika…');
+      expect(html).toContain('var przewoznikFilterHtml = transportApiEnabled');
+      expect(html).toContain('mapPointMatchesPrzewoznikNow');
+      expect(html).toContain('renderPrzewoznikFilterOptions');
+      expect(html).toContain('clearPrzewoznikFilter');
+      expect(html).toContain('__transportDatesOk');
+      expect(html).toContain('uniquePrzewoznicy');
     });
 
     it('test_buildMapHtml_when_single_wojewodztwo_should_omit_filter', () => {
@@ -2235,6 +2289,12 @@ __api = { ${sharedFunctionNames.map((n) => `${n}: ${n}`).join(', ')} };`,
       );
       expect(api.mapPointMatchesWgHarmonogramuFilter(' TAK ', 'tak')).toBe(true);
       expect(api.mapPointMatchesWojewodztwoFilter('swietokrzyskie', ['Świętokrzyskie'])).toBe(true);
+      expect(api.mapPointMatchesPrzewoznikFilter('GPW', ['gpw'], 'gp')).toBe(
+        mapPointMatchesPrzewoznikFilter('GPW', ['gpw'], 'gp'),
+      );
+      expect(plain(api.uniquePrzewoznicy(['Janex', 'janex', 'GPW']))).toEqual(
+        uniquePrzewoznicy(['Janex', 'janex', 'GPW']),
+      );
     });
 
     it('test_mapSharedBrowserScript_normalizeWojewodztwoLabel_should_match_ts', () => {

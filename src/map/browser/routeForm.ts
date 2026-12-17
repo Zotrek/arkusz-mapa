@@ -478,6 +478,8 @@ export function routeFormBrowserScript(): string {
       if (kto) {
         window.__transportKtoOdbieraByKey[key] = kto;
       }
+      if (typeof renderPrzewoznikFilterOptions === 'function') renderPrzewoznikFilterOptions();
+      if (typeof applyAddressSearch === 'function') applyAddressSearch();
     }
     function delayMs(ms) {
       return new Promise(function (resolve) { window.setTimeout(resolve, ms); });

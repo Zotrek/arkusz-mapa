@@ -42,6 +42,99 @@ export function filtersUiBrowserScript(): string {
     function formatWojewodztwoFilterSummaryMap(selected) {
       return formatWojewodztwoFilterSummary(selected);
     }
+    function mapPointMatchesPrzewoznikFilterMap(ktoOdbiera, selected, query) {
+      return mapPointMatchesPrzewoznikFilter(ktoOdbiera, selected, query);
+    }
+    function getPrzewoznikSearchQuery() {
+      var el = document.getElementById('map-przewoznik-search');
+      return el ? String(el.value) : '';
+    }
+    function getPrzewoznikFilterSelection() {
+      var boxes = document.querySelectorAll('input[name="map-przewoznik-filter"]:checked');
+      var out = [];
+      for (var i = 0; i < boxes.length; i++) {
+        out.push(String(boxes[i].value));
+      }
+      return out;
+    }
+    /** Ostatni przewoźnik z rejestru. Zanim rejestr dojdzie, filtr nie chowa punktów. */
+    function mapPointMatchesPrzewoznikNow(p) {
+      if (!transportApiEnabled || !window.__transportDatesOk) return true;
+      var info = getPointTransportLastInfo(p);
+      var kto = info && info.ktoOdbiera ? String(info.ktoOdbiera) : '';
+      return mapPointMatchesPrzewoznikFilterMap(kto, getPrzewoznikFilterSelection(), getPrzewoznikSearchQuery());
+    }
+    function updatePrzewoznikFilterSummary() {
+      var labelEl = document.getElementById('map-przewoznik-summary');
+      if (!labelEl) return;
+      var boxes = document.querySelectorAll('input[name="map-przewoznik-filter"]:checked');
+      var labels = [];
+      for (var i = 0; i < boxes.length; i++) {
+        labels.push(boxes[i].getAttribute('data-label') || boxes[i].value);
+      }
+      labelEl.textContent = formatWojewodztwoFilterSummaryMap(labels);
+    }
+    function applyPrzewoznikListSearch() {
+      var q = normalizeForAddressSearch(getPrzewoznikSearchQuery());
+      var inputs = document.querySelectorAll('input[name="map-przewoznik-filter"]');
+      for (var i = 0; i < inputs.length; i++) {
+        var label = inputs[i].parentNode;
+        var text = inputs[i].getAttribute('data-label') || '';
+        var show = !q || normalizeForAddressSearch(text).indexOf(q) >= 0;
+        if (label && label.style) label.style.display = show ? '' : 'none';
+      }
+    }
+    function renderPrzewoznikFilterOptions() {
+      var box = document.getElementById('map-przewoznik-options');
+      if (!box) return;
+      var selected = getPrzewoznikFilterSelection();
+      var html = '';
+      if (!window.__transportDatesLoaded) {
+        html = '<div class="map-przewoznik-empty">Wczytuję rejestr…</div>';
+      } else if (!window.__transportDatesOk) {
+        html = '<div class="map-przewoznik-empty">Nie udało się wczytać rejestru.</div>';
+      } else {
+        var labels = [];
+        var kto = window.__transportKtoOdbieraByKey || {};
+        var keys = Object.keys(kto);
+        for (var i = 0; i < keys.length; i++) {
+          if (kto[keys[i]]) labels.push(String(kto[keys[i]]));
+        }
+        var items = uniquePrzewoznicy(labels);
+        if (items.length === 0) {
+          html = '<div class="map-przewoznik-empty">Brak przewoźników w rejestrze.</div>';
+        } else {
+          for (var j = 0; j < items.length; j++) {
+            var item = items[j];
+            var checked = selected.indexOf(item.key) >= 0 ? ' checked' : '';
+            html += '<label><input type="checkbox" name="map-przewoznik-filter" value="'
+              + escapeHtmlMap(item.key) + '" data-label="' + escapeHtmlMap(item.label) + '"'
+              + checked + ' /> ' + escapeHtmlMap(item.label) + '</label>';
+          }
+        }
+      }
+      box.innerHTML = html;
+      var inputs = box.querySelectorAll('input[name="map-przewoznik-filter"]');
+      for (var n = 0; n < inputs.length; n++) {
+        inputs[n].addEventListener('change', function () {
+          updatePrzewoznikFilterSummary();
+          applyAddressSearch();
+        });
+      }
+      applyPrzewoznikListSearch();
+      updatePrzewoznikFilterSummary();
+    }
+    function clearPrzewoznikFilter() {
+      var input = document.getElementById('map-przewoznik-search');
+      if (input) input.value = '';
+      var boxes = document.querySelectorAll('input[name="map-przewoznik-filter"]');
+      for (var i = 0; i < boxes.length; i++) {
+        boxes[i].checked = false;
+      }
+      applyPrzewoznikListSearch();
+      updatePrzewoznikFilterSummary();
+      setPrzewoznikDropdownOpen(false);
+    }
     function updateWojewodztwoFilterSummary() {
       var labelEl = document.getElementById('map-wojewodztwo-summary');
       if (!labelEl) return;
@@ -64,12 +157,23 @@ export function filtersUiBrowserScript(): string {
       var aDefault = document.querySelector('input[name="map-automatyka-filter"][value="wszystkie"]');
       if (aDefault) aDefault.checked = true;
       clearWojewodztwoFilter();
+      clearPrzewoznikFilter();
       setWojewodztwoDropdownOpen(false);
       applyAddressSearch();
     }
     function setWojewodztwoDropdownOpen(open) {
       var drop = document.getElementById('map-wojewodztwo-dropdown');
       var btn = document.getElementById('map-wojewodztwo-toggle');
+      if (open) setPrzewoznikDropdownOpen(false);
+      if (!drop || !btn) return;
+      if (open) drop.classList.add('is-open');
+      else drop.classList.remove('is-open');
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    function setPrzewoznikDropdownOpen(open) {
+      var drop = document.getElementById('map-przewoznik-dropdown');
+      var btn = document.getElementById('map-przewoznik-toggle');
+      if (open) setWojewodztwoDropdownOpen(false);
       if (!drop || !btn) return;
       if (open) drop.classList.add('is-open');
       else drop.classList.remove('is-open');

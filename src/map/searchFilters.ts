@@ -256,6 +256,66 @@ export function mapPointMatchesWojewodztwoFilter(
   return selectedList.includes(label);
 }
 
+/** Klucz kategorii przewoźnika (ta sama normalizacja co wyszukiwarka adresu). */
+export function przewoznikFilterKey(raw: string | undefined): string {
+  return normalizeForAddressSearch(String(raw ?? ''));
+}
+
+export interface PrzewoznikOption {
+  key: string;
+  label: string;
+}
+
+/**
+ * Unikalni przewoźnicy z rejestru (ostatni „Kto odbiera”).
+ * Ten sam tekst po normalizacji to jedna kategoria; etykieta zostaje z pierwszego zapisu.
+ */
+export function uniquePrzewoznicy(labels: readonly string[]): PrzewoznikOption[] {
+  const byKey = new Map<string, string>();
+  for (const raw of labels) {
+    const label = String(raw ?? '').trim();
+    const key = przewoznikFilterKey(label);
+    if (key.length === 0 || byKey.has(key)) {
+      continue;
+    }
+    byKey.set(key, label);
+  }
+  return [...byKey.entries()]
+    .map(([key, label]) => ({ key, label }))
+    .sort((a, b) => a.label.localeCompare(b.label, 'pl'));
+}
+
+/**
+ * Czy punkt jest widoczny przy filtrze ostatniego przewoźnika.
+ * Pusta lista i puste szukanie → wszystkie punkty.
+ * Zaznaczenie i wpis działają razem: punkt musi należeć do kategorii i zawierać fragment nazwy.
+ * Brak nazwy w rejestrze wypada z filtra, gdy filtr jest włączony.
+ */
+export function mapPointMatchesPrzewoznikFilter(
+  ktoOdbiera: string | undefined,
+  selected: readonly string[],
+  query: string,
+): boolean {
+  const selectedKeys = selected
+    .map((s) => przewoznikFilterKey(s))
+    .filter((s) => s.length > 0 && s !== 'wszystkie');
+  const q = przewoznikFilterKey(query);
+  if (selectedKeys.length === 0 && q.length === 0) {
+    return true;
+  }
+  const key = przewoznikFilterKey(ktoOdbiera);
+  if (key.length === 0) {
+    return false;
+  }
+  if (selectedKeys.length > 0 && !selectedKeys.includes(key)) {
+    return false;
+  }
+  if (q.length > 0 && !key.includes(q)) {
+    return false;
+  }
+  return true;
+}
+
 /** Tekst na przycisku listy województw (0 = Wszystkie, 1 = nazwa, 2+ = „N wybrane”). */
 export function formatWojewodztwoFilterSummary(selected: readonly string[]): string {
   const list = selected

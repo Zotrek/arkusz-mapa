@@ -99,13 +99,13 @@ Rejestr transportów (osobny arkusz Google Sheets) synchronizuje się z mapą HT
 
 |--------|-----------|------|
 
-| GET | `action=modalData&podmiot=…&adres=…` | **Zalecane** — numer + ostatnia data + kto odbiera w jednym requestcie. Wiersz z kolumną 10 = `nie` nie wchodzi w datę |
+| GET | `action=modalData&podmiot=…&adres=…` | **Zalecane** — numer + ostatnia data + kto odbiera w jednym requestcie. Skanuje Na zgłoszenie i Harmonogram. Wiersz z „transport się odbył” = `nie` nie wchodzi w datę |
 
 | GET | `action=previewNumber` | Podgląd następnego numeru (cache Script Properties) |
 
-| GET | `action=lastTransportDate&podmiot=…&adres=…` | Ostatnia data odbioru (kolumna E) + **Kto odbiera** (kolumna F) dla klucza **podmiot + adres**. Wiersz z kolumną 10 = `nie` nie wchodzi. Każdy odczyt skanuje rejestr |
+| GET | `action=lastTransportDate&podmiot=…&adres=…` | Ostatnia data odbioru + **Kto odbiera** dla klucza **podmiot + adres**. Na zgłoszenie: data w E, kto w F, flaga w J. Harmonogram: data w D, kto w E, flaga w I. Wiersz z flagą `nie` nie wchodzi. Każdy odczyt skanuje oba rejestry. Nowsza data wygrywa; przy tej samej dacie — harmonogram |
 
-| GET | `action=bulkLastTransportDates` | Ostatnie daty + kto odbiera dla wszystkich sklepów (mapa / popup). Wiersz z kolumną 10 = `nie` nie wchodzi. Każdy odczyt skanuje rejestr |
+| GET | `action=bulkLastTransportDates` | Ostatnie daty + kto odbiera dla wszystkich sklepów (mapa / popup / filtr przewoźnika). Ta sama reguła co `lastTransportDate`: Na zgłoszenie i Harmonogram, flaga `nie` odpada |
 
 | GET/POST | `action=settlementSearch&tryb=harmonogram` | Odczyt zestawienia (legacy + `Harmonogram …`); każdy wiersz ma `sheetName`. Wypełniona stawka trasy, podjazdu albo worka zostaje i idzie do odpowiedzi. Puste kolumny 12–13 dostają stawkę z Bazy cen, tylko na wierszach tego zestawienia. Brak pary nie czyści wypełnionej komórki. Ta sama data zostawia pierwszy wiersz. Transport `nie` i rozliczone są pomijane. Trasa zostaje. Reszta: specyfikacja, sekcja „Harmonogram — stawki i liczba worków” |
 
@@ -233,7 +233,7 @@ Bez `TRANSPORT_WEBAPP_URL` mapa generuje protokoły **bez** zapisu do arkusza (n
 
 1. **Otwarcie modala** — pobranie ostatniej daty transportu (podmiot + adres) i podglądu numeru.
 
-2. **Popup pinezki** — po `bulkLastTransportDates` pokazuje **Ostatni transport** (data) oraz **Ostatni odbiór** (skrócona nazwa z kolumny F „Kto odbiera” z wiersza o najnowszej dacie). Wiersz z kolumną 10 = `nie` nie jest tym odbiorem. Pusta komórka, inna wartość i brak kolumny nadal są.
+2. **Popup pinezki** — po `bulkLastTransportDates` pokazuje **Ostatni transport** (data) oraz **Ostatni odbiór** („Kto odbiera” z wiersza o najnowszej dacie, z Na zgłoszenie albo z Harmonogramu). Wiersz z flagą `nie` nie jest tym odbiorem. Pusta komórka, inna wartość i brak kolumny nadal są. **Ostatni przewoźnik** w panelu mapy szuka i filtruje pinezki po tej samej nazwie: wpis szuka fragmentu, zaznaczenie kategorii pokazuje zbiorczo punkty tego przewoźnika. Nazwa nie pochodzi z pliku punktów.
 
 3. **Filtrowanie plomb** — z protokołu usuwane są worki ze datą zamknięcia **wcześniejszą** niż ostatni transport (kolumna E), z pominięciem wierszy, w których kolumna 10 ma `nie`. Taki wiersz nie ustawia daty odcięcia. Przy dacie transportu 20.06.2026 zostają plomby z 20.06, 25.06 itd., a znikają np. 10.06, 15.06. **Rodzaj zbiórki** (Word `{{rodzaj_zbiorki}}` i kolumna H arkusza) liczy się tylko z tych pozostawionych worków, nie z całej historii pinezki.
 

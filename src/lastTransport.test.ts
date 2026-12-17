@@ -308,4 +308,76 @@ describe('buildBulkLastTransportDatesMap_', () => {
     expect(map[KEY]).toEqual({ ms: NEWER, ktoOdbiera: 'Nowy' });
     expect(map['inna\0inny adres']).toBeUndefined();
   });
+
+  it('test_buildBulkLastTransportDatesMap_when_only_harmonogram_should_read_schedule_columns', () => {
+    const report = new FakeSheet('Arkusz1');
+    const schedule = new FakeSheet('Harmonogram Czerwiec 2026');
+    seedSchedule(schedule, 2, '20.06.2026', 'GPW', '');
+
+    expect(loadGas(report, schedule).buildBulkLastTransportDatesMap_()).toEqual({
+      [KEY]: { ms: NEWER, ktoOdbiera: 'GPW' },
+    });
+  });
+
+  it('test_buildBulkLastTransportDatesMap_when_harmonogram_is_newer_should_keep_its_carrier', () => {
+    const report = new FakeSheet('Na zgłoszenie Czerwiec 2026');
+    const schedule = new FakeSheet('zestawienie z harmonogramu');
+    seed(report, 2, '10.06.2026', 'Janex', '');
+    seedSchedule(schedule, 2, '20.06.2026', 'GPW', '');
+
+    expect(loadGas(report, schedule).buildBulkLastTransportDatesMap_()).toEqual({
+      [KEY]: { ms: NEWER, ktoOdbiera: 'GPW' },
+    });
+  });
+
+  it('test_buildBulkLastTransportDatesMap_when_zgloszenie_is_newer_should_keep_its_carrier', () => {
+    const report = new FakeSheet('Arkusz1');
+    const schedule = new FakeSheet('Harmonogram Czerwiec 2026');
+    seed(report, 2, '20.06.2026', 'Janex', '');
+    seedSchedule(schedule, 2, '10.06.2026', 'GPW', '');
+
+    expect(loadGas(report, schedule).buildBulkLastTransportDatesMap_()).toEqual({
+      [KEY]: { ms: NEWER, ktoOdbiera: 'Janex' },
+    });
+  });
+
+  it('test_buildBulkLastTransportDatesMap_when_same_date_should_keep_harmonogram_carrier', () => {
+    const report = new FakeSheet('Arkusz1');
+    const schedule = new FakeSheet('Harmonogram Czerwiec 2026');
+    seed(report, 2, '20.06.2026', 'Janex', '');
+    seedSchedule(schedule, 2, '20.06.2026', 'GPW', '');
+
+    expect(loadGas(report, schedule).buildBulkLastTransportDatesMap_()).toEqual({
+      [KEY]: { ms: NEWER, ktoOdbiera: 'GPW' },
+    });
+  });
+
+  it('test_buildBulkLastTransportDatesMap_when_newer_harmonogram_row_is_nie_should_keep_zgloszenie', () => {
+    const report = new FakeSheet('Arkusz1');
+    const schedule = new FakeSheet('Harmonogram Czerwiec 2026');
+    seed(report, 2, '10.06.2026', 'Janex', 'tak');
+    seedSchedule(schedule, 2, '20.06.2026', 'Inny', 'nie');
+
+    expect(loadGas(report, schedule).buildBulkLastTransportDatesMap_()).toEqual({
+      [KEY]: { ms: OLDER, ktoOdbiera: 'Janex' },
+    });
+  });
 });
+
+function seedSchedule(
+  sheet: FakeSheet,
+  row: number,
+  data: string,
+  kto: string,
+  flag?: string,
+  adres = ADRES,
+  podmiot = PODMIOT,
+): void {
+  sheet.put(row, 1, adres);
+  sheet.put(row, 2, podmiot);
+  sheet.put(row, 4, data);
+  sheet.put(row, 5, kto);
+  if (flag !== undefined) {
+    sheet.put(row, 9, flag);
+  }
+}

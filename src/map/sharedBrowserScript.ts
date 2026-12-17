@@ -44,6 +44,7 @@ import {
   buildTransportShopKey,
   displayWojewodztwoLabel,
   formatWojewodztwoFilterSummary,
+  mapPointMatchesPrzewoznikFilter,
   mapPointMatchesSearch,
   mapPointMatchesWgHarmonogramuFilter,
   mapPointMatchesAutomatykaTmsFilter,
@@ -52,7 +53,9 @@ import {
   normalizeForAddressSearch,
   normalizeWojewodztwoLabel,
   podwykoOptionMatchesSearch,
+  przewoznikFilterKey,
   resolveTransportLastForPoint,
+  uniquePrzewoznicy,
 } from './searchFilters.js';
 
 /**
@@ -78,6 +81,9 @@ export function mapSharedBrowserScript(): string {
     normalizeWojewodztwoLabel,
     mapPointMatchesWojewodztwoFilter,
     formatWojewodztwoFilterSummary,
+    przewoznikFilterKey,
+    uniquePrzewoznicy,
+    mapPointMatchesPrzewoznikFilter,
     defaultDateZaladunkuYmd,
     parseDataZamknieciaWorkaToSortMs,
     rodzajZbiorkiLabel,

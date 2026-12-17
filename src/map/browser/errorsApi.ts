@@ -206,6 +206,7 @@ export function errorsApiBrowserScript(): string {
       window.__transportDateByKey = {};
       window.__transportKtoOdbieraByKey = {};
       window.__transportDatesLoaded = false;
+      window.__transportDatesOk = false;
       if (!transportApiEnabled) {
         window.__transportDatesLoaded = true;
         setTransportDatesLoading(false);
@@ -236,9 +237,11 @@ export function errorsApiBrowserScript(): string {
         window.__transportDateByKey = byKey;
         window.__transportKtoOdbieraByKey = ktoByKey;
         window.__transportDatesLoaded = true;
+        window.__transportDatesOk = !!(resp && resp.ok && resp.shops);
       }).catch(function (err) {
         console.error(err);
         window.__transportDatesLoaded = true;
+        window.__transportDatesOk = false;
         mapApiErrorCard_({
           code: 'MAP-E-TRANSPORT-DATES',
           summary: 'Nie udało się pobrać ostatnich dat transportu.',
@@ -258,6 +261,8 @@ export function errorsApiBrowserScript(): string {
           String(err && err.message || err)
         );
       }).then(function () {
+        if (typeof renderPrzewoznikFilterOptions === 'function') renderPrzewoznikFilterOptions();
+        if (typeof applyAddressSearch === 'function') applyAddressSearch();
         setTransportDatesLoading(false);
       });
     }

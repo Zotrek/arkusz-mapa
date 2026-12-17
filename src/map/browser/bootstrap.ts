@@ -223,6 +223,20 @@ export function bootstrapBrowserScript({
         }).join('') +
         '</div></div></div>'
       : '';
+    var przewoznikFilterHtml = transportApiEnabled
+      ? '<div class="map-przewoznik-filter" role="group" aria-labelledby="map-przewoznik-filter-title">' +
+        '<span id="map-przewoznik-filter-title" class="map-przewoznik-filter-title">Ostatni przewoźnik</span>' +
+        '<input type="search" id="map-przewoznik-search" class="map-search-input map-przewoznik-search" placeholder="Szukaj przewoźnika…" autocomplete="off" spellcheck="false" aria-label="Szukaj przewoźnika z rejestru zleceń" />' +
+        '<div id="map-przewoznik-dropdown" class="map-przewoznik-dropdown">' +
+        '<button type="button" id="map-przewoznik-toggle" class="map-przewoznik-toggle" aria-expanded="false" aria-controls="map-przewoznik-menu" aria-haspopup="listbox">' +
+        '<span id="map-przewoznik-summary" class="map-przewoznik-toggle-label">Wszystkie</span>' +
+        '<span class="map-przewoznik-toggle-caret" aria-hidden="true">▾</span>' +
+        '</button>' +
+        '<div id="map-przewoznik-menu" class="map-przewoznik-menu" role="listbox" aria-multiselectable="true" aria-label="Wybierz przewoźników">' +
+        '<button type="button" id="map-przewoznik-clear" class="map-przewoznik-clear">Wyczyść filtr</button>' +
+        '<div id="map-przewoznik-options"></div>' +
+        '</div></div></div>'
+      : '';
     var clusterToggleHtml =
       '<div class="map-cluster-filter">' +
       '<label for="map-cluster-toggle"><input type="checkbox" id="map-cluster-toggle" /> Grupuj nachodzące punkty</label>' +
@@ -268,6 +282,7 @@ export function bootstrapBrowserScript({
         harmonogramFilterHtml +
         automatykaFilterHtml +
         wojewodztwoFilterHtml +
+        przewoznikFilterHtml +
         clusterToggleHtml +
         '<button type="button" id="map-clear-all-filters" class="map-clear-all-filters">Wyczyść wszystkie filtry</button>' +
         '<div id="map-filter-count" class="map-filter-count" role="status" aria-live="polite">Widoczne: 0 szt.</div>' +
@@ -340,6 +355,47 @@ export function bootstrapBrowserScript({
         });
         updateWojewodztwoFilterSummary();
       }
+      if (transportApiEnabled) {
+        renderPrzewoznikFilterOptions();
+        var przewoznikToggle = wrap.querySelector('#map-przewoznik-toggle');
+        var przewoznikDrop = wrap.querySelector('#map-przewoznik-dropdown');
+        var przewoznikClear = wrap.querySelector('#map-przewoznik-clear');
+        var przewoznikSearch = wrap.querySelector('#map-przewoznik-search');
+        var przewoznikSearchTimer = null;
+        if (przewoznikToggle && przewoznikDrop) {
+          przewoznikToggle.addEventListener('click', function (ev) {
+            ev.preventDefault();
+            setPrzewoznikDropdownOpen(!przewoznikDrop.classList.contains('is-open'));
+          });
+        }
+        if (przewoznikClear) {
+          przewoznikClear.addEventListener('click', function (ev) {
+            ev.preventDefault();
+            clearPrzewoznikFilter();
+            applyAddressSearch();
+          });
+        }
+        if (przewoznikSearch) {
+          przewoznikSearch.addEventListener('input', function () {
+            applyPrzewoznikListSearch();
+            clearTimeout(przewoznikSearchTimer);
+            przewoznikSearchTimer = setTimeout(applyAddressSearch, ${jsonForScript(MAP_SEARCH_INPUT_DEBOUNCE_MS)});
+          });
+          przewoznikSearch.addEventListener('search', function () {
+            clearTimeout(przewoznikSearchTimer);
+            applyPrzewoznikListSearch();
+            applyAddressSearch();
+          });
+        }
+        document.addEventListener('click', function (ev) {
+          if (!przewoznikDrop || !przewoznikDrop.classList.contains('is-open')) return;
+          if (przewoznikDrop.contains(ev.target)) return;
+          setPrzewoznikDropdownOpen(false);
+        });
+        document.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Escape') setPrzewoznikDropdownOpen(false);
+        });
+      }
       var clusterToggle = wrap.querySelector('#map-cluster-toggle');
       if (clusterToggle) clusterToggle.addEventListener('change', applyClusteringMode);
       var collapseBtn = wrap.querySelector('#map-search-collapse');
@@ -347,7 +403,10 @@ export function bootstrapBrowserScript({
       function setSearchPanelCollapsed(collapsed) {
         if (collapsed) wrap.classList.add('is-collapsed');
         else wrap.classList.remove('is-collapsed');
-        if (collapsed) setWojewodztwoDropdownOpen(false);
+        if (collapsed) {
+          setWojewodztwoDropdownOpen(false);
+          setPrzewoznikDropdownOpen(false);
+        }
         if (!collapseBtn) return;
         collapseBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
         collapseBtn.setAttribute('aria-label', collapsed ? 'Rozwiń menu' : 'Zwiń menu');
@@ -450,7 +509,8 @@ export function bootstrapBrowserScript({
           var hOk = !showHarmonogramFilter || mapPointMatchesWgHarmonogramuFilterMap(e.p.wgHarmonogramu, hMode);
           var aOk = !showAutomatykaFilter || mapPointMatchesAutomatykaTmsFilterMap(e.p.automatykaTms, aMode);
           var wOk = !showWojewodztwoFilter || mapPointMatchesWojewodztwoFilterMap(e.p.woj, wMode);
-          return zOk && hOk && aOk && wOk && mapPointMatchesSearchMap(e.p, r);
+          var pOk = mapPointMatchesPrzewoznikNow(e.p);
+          return zOk && hOk && aOk && wOk && pOk && mapPointMatchesSearchMap(e.p, r);
         });
         if (matched.length === 0) return;
         if (matched.length === 1) {
@@ -489,7 +549,8 @@ export function bootstrapBrowserScript({
         var hMatch = !showHarmonogramFilter || mapPointMatchesWgHarmonogramuFilterMap(entry.p.wgHarmonogramu, harmMode);
         var aMatch = !showAutomatykaFilter || mapPointMatchesAutomatykaTmsFilterMap(entry.p.automatykaTms, autoMode);
         var wMatch = !showWojewodztwoFilter || mapPointMatchesWojewodztwoFilterMap(entry.p.woj, wojMode);
-        if (!zMatch || !hMatch || !aMatch || !wMatch) {
+        var pMatch = mapPointMatchesPrzewoznikNow(entry.p);
+        if (!zMatch || !hMatch || !aMatch || !wMatch || !pMatch) {
           setMarkerVisible(entry.marker, false, clusterAdds, clusterRemovals);
           entry.marker.setOpacity(1);
           entry.marker.setZIndexOffset(0);

@@ -101,7 +101,8 @@ export function mapBaseCss(): string {
     .map-zbiorka-filter-title,
     .map-harmonogram-filter-title,
     .map-automatyka-filter-title,
-    .map-wojewodztwo-filter-title {
+    .map-wojewodztwo-filter-title,
+    .map-przewoznik-filter-title {
       display: block; font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em;
       text-transform: uppercase; margin-bottom: 6px; color: var(--map-muted);
     }
@@ -131,7 +132,9 @@ export function mapBaseCss(): string {
     .map-harmonogram-filter,
     .map-automatyka-filter,
     .map-wojewodztwo-filter,
+    .map-przewoznik-filter,
     .map-cluster-filter { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--map-line); }
+    .map-przewoznik-search { width: 100%; margin: 0 0 6px; }
     .map-zbiorka-filter-options { display: flex; flex-direction: column; gap: 1px; }
     .map-zbiorka-filter-options label {
       display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 500;
@@ -164,36 +167,49 @@ export function mapBaseCss(): string {
       background: var(--map-accent); color: #fff;
       box-shadow: 0 1px 3px rgba(15, 118, 110, 0.35);
     }
-    .map-wojewodztwo-dropdown { position: relative; }
-    .map-wojewodztwo-toggle {
+    .map-wojewodztwo-dropdown,
+    .map-przewoznik-dropdown { position: relative; }
+    .map-wojewodztwo-toggle,
+    .map-przewoznik-toggle {
       width: 100%; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between;
       gap: 6px; padding: 6px 9px; font-size: 12px;
       border: 1px solid rgba(148, 163, 184, 0.55); border-radius: 8px;
       background: rgba(255, 255, 255, 0.92); color: var(--map-ink); cursor: pointer; text-align: left;
     }
-    .map-wojewodztwo-toggle:hover { background: #f8fafc; border-color: var(--map-accent); }
-    .map-wojewodztwo-toggle-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .map-wojewodztwo-toggle-caret { flex-shrink: 0; color: var(--map-muted); font-size: 10px; line-height: 1; }
-    .map-wojewodztwo-menu {
+    .map-wojewodztwo-toggle:hover,
+    .map-przewoznik-toggle:hover { background: #f8fafc; border-color: var(--map-accent); }
+    .map-wojewodztwo-toggle-label,
+    .map-przewoznik-toggle-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .map-wojewodztwo-toggle-caret,
+    .map-przewoznik-toggle-caret { flex-shrink: 0; color: var(--map-muted); font-size: 10px; line-height: 1; }
+    .map-wojewodztwo-menu,
+    .map-przewoznik-menu {
       display: none; position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 20;
       max-height: 160px; overflow-y: auto; padding: 6px;
       background: rgba(255, 255, 255, 0.96); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
       border: 1px solid rgba(148, 163, 184, 0.45); border-radius: 8px;
       box-shadow: 0 10px 24px rgba(15, 23, 42, 0.14);
     }
-    .map-wojewodztwo-dropdown.is-open .map-wojewodztwo-menu { display: block; }
-    .map-wojewodztwo-clear {
+    .map-wojewodztwo-dropdown.is-open .map-wojewodztwo-menu,
+    .map-przewoznik-dropdown.is-open .map-przewoznik-menu { display: block; }
+    .map-wojewodztwo-clear,
+    .map-przewoznik-clear {
       display: block; width: 100%; box-sizing: border-box; margin: 0 0 4px; padding: 5px 6px;
       font-size: 11px; font-weight: 600; border: 1px solid rgba(148, 163, 184, 0.45); border-radius: 6px;
       background: #f8fafc; color: #334155; cursor: pointer; text-align: center;
     }
-    .map-wojewodztwo-clear:hover { background: var(--map-accent-soft); color: var(--map-accent-deep); border-color: rgba(13, 148, 136, 0.35); }
-    .map-wojewodztwo-menu label {
+    .map-wojewodztwo-clear:hover,
+    .map-przewoznik-clear:hover { background: var(--map-accent-soft); color: var(--map-accent-deep); border-color: rgba(13, 148, 136, 0.35); }
+    .map-przewoznik-empty { font-size: 11px; color: var(--map-muted); padding: 4px 3px; }
+    .map-wojewodztwo-menu label,
+    .map-przewoznik-menu label {
       display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 500;
       color: #334155; cursor: pointer; margin: 0; padding: 4px 3px; border-radius: 5px;
     }
-    .map-wojewodztwo-menu label:hover { background: rgba(148, 163, 184, 0.12); }
-    .map-wojewodztwo-menu input { margin: 0; flex-shrink: 0; accent-color: var(--map-accent); }
+    .map-wojewodztwo-menu label:hover,
+    .map-przewoznik-menu label:hover { background: rgba(148, 163, 184, 0.12); }
+    .map-wojewodztwo-menu input,
+    .map-przewoznik-menu input { margin: 0; flex-shrink: 0; accent-color: var(--map-accent); }
     .map-cluster-filter label {
       display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 500;
       color: #334155; cursor: pointer; margin: 0; padding: 1px 0;
