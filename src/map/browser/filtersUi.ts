@@ -178,6 +178,10 @@ export function filtersUiBrowserScript(): string {
       if (open) drop.classList.add('is-open');
       else drop.classList.remove('is-open');
       btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) {
+        var searchEl = document.getElementById('map-przewoznik-search');
+        if (searchEl) searchEl.focus();
+      }
     }
     function setMarkerClickable(marker, clickable) {
       var el = marker.getElement ? marker.getElement() : null;

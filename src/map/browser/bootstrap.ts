@@ -226,15 +226,15 @@ export function bootstrapBrowserScript({
     var przewoznikFilterHtml = transportApiEnabled
       ? '<div class="map-przewoznik-filter" role="group" aria-labelledby="map-przewoznik-filter-title">' +
         '<span id="map-przewoznik-filter-title" class="map-przewoznik-filter-title">Ostatni przewoźnik</span>' +
-        '<input type="search" id="map-przewoznik-search" class="map-search-input map-przewoznik-search" placeholder="Szukaj przewoźnika…" autocomplete="off" spellcheck="false" aria-label="Szukaj przewoźnika z rejestru zleceń" />' +
         '<div id="map-przewoznik-dropdown" class="map-przewoznik-dropdown">' +
         '<button type="button" id="map-przewoznik-toggle" class="map-przewoznik-toggle" aria-expanded="false" aria-controls="map-przewoznik-menu" aria-haspopup="listbox">' +
         '<span id="map-przewoznik-summary" class="map-przewoznik-toggle-label">Wszystkie</span>' +
         '<span class="map-przewoznik-toggle-caret" aria-hidden="true">▾</span>' +
         '</button>' +
         '<div id="map-przewoznik-menu" class="map-przewoznik-menu" role="listbox" aria-multiselectable="true" aria-label="Wybierz przewoźników">' +
+        '<input type="search" id="map-przewoznik-search" class="map-search-input map-przewoznik-search" placeholder="Szukaj przewoźnika…" autocomplete="off" spellcheck="false" aria-label="Szukaj przewoźnika z rejestru zleceń" />' +
         '<button type="button" id="map-przewoznik-clear" class="map-przewoznik-clear">Wyczyść filtr</button>' +
-        '<div id="map-przewoznik-options"></div>' +
+        '<div id="map-przewoznik-options" class="map-przewoznik-options"></div>' +
         '</div></div></div>'
       : '';
     var clusterToggleHtml =

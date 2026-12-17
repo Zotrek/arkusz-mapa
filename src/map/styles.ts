@@ -134,7 +134,7 @@ export function mapBaseCss(): string {
     .map-wojewodztwo-filter,
     .map-przewoznik-filter,
     .map-cluster-filter { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--map-line); }
-    .map-przewoznik-search { width: 100%; margin: 0 0 6px; }
+    .map-przewoznik-search { width: 100%; margin: 0 0 6px; flex-shrink: 0; }
     .map-zbiorka-filter-options { display: flex; flex-direction: column; gap: 1px; }
     .map-zbiorka-filter-options label {
       display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 500;
@@ -192,6 +192,10 @@ export function mapBaseCss(): string {
     }
     .map-wojewodztwo-dropdown.is-open .map-wojewodztwo-menu,
     .map-przewoznik-dropdown.is-open .map-przewoznik-menu { display: block; }
+    .map-przewoznik-dropdown.is-open .map-przewoznik-menu {
+      display: flex; flex-direction: column; max-height: 260px; overflow: hidden;
+    }
+    .map-przewoznik-options { overflow-y: auto; min-height: 0; }
     .map-wojewodztwo-clear,
     .map-przewoznik-clear {
       display: block; width: 100%; box-sizing: border-box; margin: 0 0 4px; padding: 5px 6px;
