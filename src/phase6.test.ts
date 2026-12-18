@@ -31,7 +31,7 @@ import {
   MAP_SEARCH_SINGLE_MATCH_ZOOM,
   PIN_SEPARATE_ZOOM,
 } from './map/browser/bootstrap';
-import { PIN_BORDER_NO_TRANSPORT } from './map/browser/mapCore';
+import { PIN_BORDER_NO_TRANSPORT, PIN_RING_NO_TRANSPORT } from './map/browser/mapCore';
 import {
   MAP_MARKER_CLUSTER_MAX_M,
   PIN_GAP_PX,
@@ -751,6 +751,7 @@ describe('phase6', () => {
       expect(html).toContain('Brak przewoźnika');
       expect(html).toContain('pointNeverHadTransport');
       expect(html).toContain(PIN_BORDER_NO_TRANSPORT);
+      expect(html).toContain(PIN_RING_NO_TRANSPORT);
       const render = html.slice(
         html.indexOf('function renderPrzewoznikFilterOptions'),
         html.indexOf('function clearPrzewoznikFilter'),

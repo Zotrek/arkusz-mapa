@@ -14,8 +14,11 @@ export const COLOR_ZERO_BAGS = '#cce5ff';
 /** Kolor pinezki zaznaczonej do zbiorczego protokołu (poza paletą worków). */
 const COLOR_BULK_SELECTED = '#6f42c1';
 
-/** Obwódka pinezki sklepu, który nie ma żadnego transportu w rejestrze. */
-export const PIN_BORDER_NO_TRANSPORT = '#00b4ff';
+/** Niebieska kreska pinezki sklepu, który nie ma żadnego transportu w rejestrze. */
+export const PIN_BORDER_NO_TRANSPORT = '#1a73ff';
+
+/** Czarna obwódka na zewnątrz tej niebieskiej kreski. */
+export const PIN_RING_NO_TRANSPORT = '#111';
 
 /** Paleta pinezek: jasny zielony (1–3), ciemny zielony (4–9), żółty (10–14). Dla 15+ — COLOR_15_PLUS; dla 0 — COLOR_ZERO_BAGS. */
 export const PALETTE_PIN = ['#97F0C7', '#198754', COLOR_10_14] as const;
@@ -29,6 +32,7 @@ export function mapCoreBrowserScript(): string {
 
     var colorBulkSelected = ${jsonForScript(COLOR_BULK_SELECTED)};
     var pinBorderNoTransport = ${jsonForScript(PIN_BORDER_NO_TRANSPORT)};
+    var pinRingNoTransport = ${jsonForScript(PIN_RING_NO_TRANSPORT)};
     /** Rejestr jeszcze nie doszedł albo sklep ma datę transportu — zostaje biała obwódka. */
     function pointNeverHadTransport(p) {
       if (!transportApiEnabled || !window.__transportDatesOk) return false;
@@ -38,6 +42,11 @@ export function mapCoreBrowserScript(): string {
       var shadow = highlight
         ? '0 0 0 3px #ea3aed, 0 1px 4px rgba(0,0,0,0.45)'
         : '0 1px 4px rgba(0,0,0,0.4)';
+      if (noTransport) {
+        shadow = highlight
+          ? '0 0 0 2px ' + pinRingNoTransport + ', 0 0 0 5px #ea3aed, 0 1px 4px rgba(0,0,0,0.45)'
+          : '0 0 0 2px ' + pinRingNoTransport + ', 0 1px 4px rgba(0,0,0,0.4)';
+      }
       var border = noTransport ? pinBorderNoTransport : '#fff';
       return L.divIcon({
         className: 'pin-woj',
