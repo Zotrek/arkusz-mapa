@@ -15,7 +15,7 @@ export const COLOR_ZERO_BAGS = '#cce5ff';
 const COLOR_BULK_SELECTED = '#6f42c1';
 
 /** Obwódka pinezki sklepu, który nie ma żadnego transportu w rejestrze. */
-export const PIN_BORDER_NO_TRANSPORT = '#dc2626';
+export const PIN_BORDER_NO_TRANSPORT = '#00b4ff';
 
 /** Paleta pinezek: jasny zielony (1–3), ciemny zielony (4–9), żółty (10–14). Dla 15+ — COLOR_15_PLUS; dla 0 — COLOR_ZERO_BAGS. */
 export const PALETTE_PIN = ['#97F0C7', '#198754', COLOR_10_14] as const;
