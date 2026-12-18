@@ -14,6 +14,9 @@ export const COLOR_ZERO_BAGS = '#cce5ff';
 /** Kolor pinezki zaznaczonej do zbiorczego protokołu (poza paletą worków). */
 const COLOR_BULK_SELECTED = '#6f42c1';
 
+/** Obwódka pinezki sklepu, który nie ma żadnego transportu w rejestrze. */
+export const PIN_BORDER_NO_TRANSPORT = '#dc2626';
+
 /** Paleta pinezek: jasny zielony (1–3), ciemny zielony (4–9), żółty (10–14). Dla 15+ — COLOR_15_PLUS; dla 0 — COLOR_ZERO_BAGS. */
 export const PALETTE_PIN = ['#97F0C7', '#198754', COLOR_10_14] as const;
 
@@ -25,13 +28,20 @@ export function mapCoreBrowserScript(): string {
     }).addTo(map);
 
     var colorBulkSelected = ${jsonForScript(COLOR_BULK_SELECTED)};
-    function pinIcon(kolor, highlight) {
+    var pinBorderNoTransport = ${jsonForScript(PIN_BORDER_NO_TRANSPORT)};
+    /** Rejestr jeszcze nie doszedł albo sklep ma datę transportu — zostaje biała obwódka. */
+    function pointNeverHadTransport(p) {
+      if (!transportApiEnabled || !window.__transportDatesOk) return false;
+      return !getPointTransportLastInfo(p);
+    }
+    function pinIcon(kolor, highlight, noTransport) {
       var shadow = highlight
         ? '0 0 0 3px #ea3aed, 0 1px 4px rgba(0,0,0,0.45)'
         : '0 1px 4px rgba(0,0,0,0.4)';
+      var border = noTransport ? pinBorderNoTransport : '#fff';
       return L.divIcon({
         className: 'pin-woj',
-        html: '<span style="display:block;width:24px;height:24px;border-radius:50%;background:' + kolor + ';border:2px solid #fff;box-shadow:' + shadow + '"></span>',
+        html: '<span style="display:block;width:24px;height:24px;border-radius:50%;background:' + kolor + ';border:2px solid ' + border + ';box-shadow:' + shadow + '"></span>',
         iconSize: [24, 24],
         iconAnchor: [12, 12],
         popupAnchor: [0, -12]
@@ -42,11 +52,12 @@ export function mapCoreBrowserScript(): string {
       var selected = isBulkPointSelected(entry.pointIdx);
       var fill = selected ? colorBulkSelected : entry.kolor;
       var highlighted = selected || searchHighlight;
-      var iconKey = fill + '|' + (highlighted ? 1 : 0);
+      var noTransport = pointNeverHadTransport(entry.p);
+      var iconKey = fill + '|' + (highlighted ? 1 : 0) + '|' + (noTransport ? 1 : 0);
       if (entry.iconKey === iconKey) return;
       entry.iconKey = iconKey;
       entry.marker.options.pinKolor = fill;
-      entry.marker.setIcon(pinIcon(fill, highlighted));
+      entry.marker.setIcon(pinIcon(fill, highlighted, noTransport));
     }
     function clusterLabelColor(bg) {
       var light = { '#97f0c7': 1, '#cce5ff': 1, '#ffc107': 1 };

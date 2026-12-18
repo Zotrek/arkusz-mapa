@@ -42,8 +42,8 @@ export function filtersUiBrowserScript(): string {
     function formatWojewodztwoFilterSummaryMap(selected) {
       return formatWojewodztwoFilterSummary(selected);
     }
-    function mapPointMatchesPrzewoznikFilterMap(ktoOdbiera, selected, query) {
-      return mapPointMatchesPrzewoznikFilter(ktoOdbiera, selected, query);
+    function mapPointMatchesPrzewoznikFilterMap(ktoOdbiera, selected, query, neverHadTransport) {
+      return mapPointMatchesPrzewoznikFilter(ktoOdbiera, selected, query, neverHadTransport);
     }
     function getPrzewoznikSearchQuery() {
       var el = document.getElementById('map-przewoznik-search');
@@ -62,7 +62,12 @@ export function filtersUiBrowserScript(): string {
       if (!transportApiEnabled || !window.__transportDatesOk) return true;
       var info = getPointTransportLastInfo(p);
       var kto = info && info.ktoOdbiera ? String(info.ktoOdbiera) : '';
-      return mapPointMatchesPrzewoznikFilterMap(kto, getPrzewoznikFilterSelection(), getPrzewoznikSearchQuery());
+      return mapPointMatchesPrzewoznikFilterMap(
+        kto,
+        getPrzewoznikFilterSelection(),
+        getPrzewoznikSearchQuery(),
+        !info
+      );
     }
     function updatePrzewoznikFilterSummary() {
       var labelEl = document.getElementById('map-przewoznik-summary');
@@ -101,8 +106,14 @@ export function filtersUiBrowserScript(): string {
           if (kto[keys[i]]) labels.push(String(kto[keys[i]]));
         }
         var items = uniquePrzewoznicy(labels);
+        var brakKey = brakPrzewoznikaFilterKey();
+        var brakLabel = brakPrzewoznikaFilterLabel();
+        var brakChecked = selected.indexOf(brakKey) >= 0 ? ' checked' : '';
+        html = '<label><input type="checkbox" name="map-przewoznik-filter" value="'
+          + escapeHtmlMap(brakKey) + '" data-label="' + escapeHtmlMap(brakLabel) + '"'
+          + brakChecked + ' /> ' + escapeHtmlMap(brakLabel) + '</label>';
         if (items.length === 0) {
-          html = '<div class="map-przewoznik-empty">Brak przewoźników w rejestrze.</div>';
+          html += '<div class="map-przewoznik-empty">Brak przewoźników w rejestrze.</div>';
         } else {
           for (var j = 0; j < items.length; j++) {
             var item = items[j];

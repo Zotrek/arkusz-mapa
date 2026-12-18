@@ -31,6 +31,7 @@ import {
   MAP_SEARCH_SINGLE_MATCH_ZOOM,
   PIN_SEPARATE_ZOOM,
 } from './map/browser/bootstrap';
+import { PIN_BORDER_NO_TRANSPORT } from './map/browser/mapCore';
 import {
   MAP_MARKER_CLUSTER_MAX_M,
   PIN_GAP_PX,
@@ -44,6 +45,8 @@ import {
 import { uniquePodmiotyHandloweFromRows } from './map/mapPoint';
 import {
   addressMatchesSearch,
+  brakPrzewoznikaFilterKey,
+  brakPrzewoznikaFilterLabel,
   buildTransportShopKey,
   formatWojewodztwoFilterSummary,
   mapPointMatchesPrzewoznikFilter,
@@ -692,6 +695,31 @@ describe('phase6', () => {
       expect(mapPointMatchesPrzewoznikFilter('', [], 'gpw')).toBe(false);
     });
 
+    it('test_mapPointMatchesPrzewoznikFilter_when_never_had_transport_and_brak_selected_should_match', () => {
+      const key = brakPrzewoznikaFilterKey();
+      expect(brakPrzewoznikaFilterLabel()).toBe('Brak przewoźnika');
+      expect(mapPointMatchesPrzewoznikFilter('', [key], '', true)).toBe(true);
+      expect(mapPointMatchesPrzewoznikFilter(undefined, [key], '', true)).toBe(true);
+      expect(mapPointMatchesPrzewoznikFilter('', [key, 'gpw'], '', true)).toBe(true);
+      expect(mapPointMatchesPrzewoznikFilter('GPW', [key], '', false)).toBe(false);
+      expect(mapPointMatchesPrzewoznikFilter('', [key], '', false)).toBe(false);
+    });
+
+    it('test_mapPointMatchesPrzewoznikFilter_when_never_had_transport_and_named_carrier_should_hide', () => {
+      expect(mapPointMatchesPrzewoznikFilter('', ['gpw'], '', true)).toBe(false);
+      expect(mapPointMatchesPrzewoznikFilter('GPW', ['gpw'], '', false)).toBe(true);
+    });
+
+    it('test_mapPointMatchesPrzewoznikFilter_when_never_had_transport_and_query_should_match_label', () => {
+      const key = brakPrzewoznikaFilterKey();
+      expect(mapPointMatchesPrzewoznikFilter('', [], '', true)).toBe(true);
+      expect(mapPointMatchesPrzewoznikFilter('', [], 'brak', true)).toBe(true);
+      expect(mapPointMatchesPrzewoznikFilter('', [], 'przewoźnika', true)).toBe(true);
+      expect(mapPointMatchesPrzewoznikFilter('', [], 'gpw', true)).toBe(false);
+      expect(mapPointMatchesPrzewoznikFilter('', [key], 'brak', true)).toBe(true);
+      expect(mapPointMatchesPrzewoznikFilter('', [key], 'gpw', true)).toBe(false);
+    });
+
     it('test_uniquePrzewoznicy_when_same_name_differs_by_case_should_keep_one_category', () => {
       expect(uniquePrzewoznicy([' gpw ', 'GPW', '', 'Janex', 'janex'])).toEqual([
         { key: 'gpw', label: 'gpw' },
@@ -719,6 +747,17 @@ describe('phase6', () => {
       expect(html).toContain('clearPrzewoznikFilter');
       expect(html).toContain('__transportDatesOk');
       expect(html).toContain('uniquePrzewoznicy');
+      expect(html).toContain('brakPrzewoznikaFilterKey');
+      expect(html).toContain('Brak przewoźnika');
+      expect(html).toContain('pointNeverHadTransport');
+      expect(html).toContain(PIN_BORDER_NO_TRANSPORT);
+      const render = html.slice(
+        html.indexOf('function renderPrzewoznikFilterOptions'),
+        html.indexOf('function clearPrzewoznikFilter'),
+      );
+      expect(render.indexOf('brakPrzewoznikaFilterLabel()')).toBeLessThan(
+        render.indexOf('for (var j = 0; j < items.length'),
+      );
     });
 
     it('test_buildMapHtml_when_single_wojewodztwo_should_omit_filter', () => {
@@ -2072,6 +2111,7 @@ showMapErrorCard({
       const apply = runInNewContext(`${src}\napplyMarkerDisplayIcon;`, {
         isBulkPointSelected: () => false,
         colorBulkSelected: '#000',
+        pointNeverHadTransport: () => false,
         pinIcon: (fill: string, highlighted: boolean) => ({ fill, highlighted }),
       }) as (entry: object, highlight: boolean) => void;
       const setIcon = vi.fn();
@@ -2081,6 +2121,26 @@ showMapErrorCard({
       apply(entry, true);
       expect(setIcon).toHaveBeenCalledTimes(2);
       expect(setIcon).toHaveBeenLastCalledWith({ fill: '#97F0C7', highlighted: true });
+    });
+
+    it('test_applyMarkerDisplayIcon_when_shop_never_had_transport_should_use_red_border', () => {
+      const html = buildMapHtml(sampleGeocoded(), sampleUncertainGeocoded(), 'https://example.com/woj.json');
+      const src = html.slice(html.indexOf('function applyMarkerDisplayIcon('), html.indexOf('function clusterLabelColor('));
+      let never = true;
+      const apply = runInNewContext(`${src}\napplyMarkerDisplayIcon;`, {
+        isBulkPointSelected: () => false,
+        colorBulkSelected: '#000',
+        pointNeverHadTransport: () => never,
+        pinIcon: (fill: string, highlighted: boolean, noTransport: boolean) => ({ fill, highlighted, noTransport }),
+      }) as (entry: object, highlight: boolean) => void;
+      const setIcon = vi.fn();
+      const entry = { pointIdx: 0, kolor: '#97F0C7', marker: { options: {}, setIcon } };
+      apply(entry, false);
+      never = false;
+      apply(entry, false);
+      expect(setIcon).toHaveBeenCalledTimes(2);
+      expect(setIcon).toHaveBeenNthCalledWith(1, { fill: '#97F0C7', highlighted: false, noTransport: true });
+      expect(setIcon).toHaveBeenLastCalledWith({ fill: '#97F0C7', highlighted: false, noTransport: false });
     });
 
     it('test_buildMapHtml_should_leave_clustering_off_by_default_and_debounce_search_input', () => {
@@ -2291,6 +2351,11 @@ __api = { ${sharedFunctionNames.map((n) => `${n}: ${n}`).join(', ')} };`,
       expect(api.mapPointMatchesWojewodztwoFilter('swietokrzyskie', ['Świętokrzyskie'])).toBe(true);
       expect(api.mapPointMatchesPrzewoznikFilter('GPW', ['gpw'], 'gp')).toBe(
         mapPointMatchesPrzewoznikFilter('GPW', ['gpw'], 'gp'),
+      );
+      const brakKey = brakPrzewoznikaFilterKey();
+      expect(api.brakPrzewoznikaFilterKey()).toBe(brakKey);
+      expect(api.mapPointMatchesPrzewoznikFilter('', [brakKey], 'brak', true)).toBe(
+        mapPointMatchesPrzewoznikFilter('', [brakKey], 'brak', true),
       );
       expect(plain(api.uniquePrzewoznicy(['Janex', 'janex', 'GPW']))).toEqual(
         uniquePrzewoznicy(['Janex', 'janex', 'GPW']),

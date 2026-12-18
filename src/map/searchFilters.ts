@@ -261,6 +261,16 @@ export function przewoznikFilterKey(raw: string | undefined): string {
   return normalizeForAddressSearch(String(raw ?? ''));
 }
 
+/** Wartość checkboxa: sklep nie ma żadnego transportu w rejestrze. */
+export function brakPrzewoznikaFilterKey(): string {
+  return '__brak_przewoznika__';
+}
+
+/** Etykieta opcji na liście filtra. */
+export function brakPrzewoznikaFilterLabel(): string {
+  return 'Brak przewoźnika';
+}
+
 export interface PrzewoznikOption {
   key: string;
   label: string;
@@ -290,17 +300,31 @@ export function uniquePrzewoznicy(labels: readonly string[]): PrzewoznikOption[]
  * Pusta lista i puste szukanie → wszystkie punkty.
  * Zaznaczenie i wpis działają razem: punkt musi należeć do kategorii i zawierać fragment nazwy.
  * Brak nazwy w rejestrze wypada z filtra, gdy filtr jest włączony.
+ * `neverHadTransport` — sklep bez żadnego transportu; kategoria „Brak przewoźnika”.
  */
 export function mapPointMatchesPrzewoznikFilter(
   ktoOdbiera: string | undefined,
   selected: readonly string[],
   query: string,
+  neverHadTransport = false,
 ): boolean {
+  const brakKey = brakPrzewoznikaFilterKey();
   const selectedKeys = selected
-    .map((s) => przewoznikFilterKey(s))
-    .filter((s) => s.length > 0 && s !== 'wszystkie');
+    .map((s) => String(s ?? '').trim())
+    .filter((s) => s.length > 0 && s !== 'wszystkie')
+    .map((s) => (s === brakKey ? brakKey : przewoznikFilterKey(s)));
   const q = przewoznikFilterKey(query);
   if (selectedKeys.length === 0 && q.length === 0) {
+    return true;
+  }
+  if (neverHadTransport) {
+    const labelKey = przewoznikFilterKey(brakPrzewoznikaFilterLabel());
+    if (selectedKeys.length > 0 && !selectedKeys.includes(brakKey)) {
+      return false;
+    }
+    if (q.length > 0 && !labelKey.includes(q)) {
+      return false;
+    }
     return true;
   }
   const key = przewoznikFilterKey(ktoOdbiera);
